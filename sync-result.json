@@ -1,11 +1,11 @@
 {
-  "at": "2026-11-24T22:33:33.156Z",
+  "at": "2026-11-26T21:41:25.194Z",
   "upstream": "cmliu/edgetunnel@main",
-  "workerChanged": false,
+  "workerChanged": true,
   "pagesChanged": [
     "admin.html"
   ],
-  "upstreamVersion": "2026-11-10 23:26:46",
+  "upstreamVersion": "2026-11-24 19:46:56",
   "localVersion": "2026-11-10 23:26:46",
   "errors": []
 }
