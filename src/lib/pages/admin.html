@@ -11551,6 +11551,9 @@
 		}
 
 		/* ==================== CF 使用统计模块样式 ==================== */
+		/* 作用域说明：本模块的显隐仍由 renderUI() 用 style.display 控制，显示时会把
+		   .cf-usage-module 类移除，因此组件样式统一挂 #cfUsageModule；ID 特异性同时
+		   用来压过全局 .module / .module-title / .module-icon 的通用规则。 */
 
 		.cf-usage-module {
 			display: none;
@@ -11560,245 +11563,581 @@
 			display: block !important;
 		}
 
-		.cf-usage-wrapper {
-			padding: 20px 0;
+		/* 设计令牌：深浅色只换值，不换结构 */
+		#cfUsageModule {
+			--cf-green: #059669;
+			/* 亮色模式：对白底 3.5:1（满足 1.4.11 图形对比度） */
+			--cf-blue: #3b82f6;
+			/* 3.6:1 */
+			--cf-amber: #d97706;
+			--cf-red: #dc2626;
+			--cf-track: #e6ecf4;
+			--cf-line: #e5e7eb;
+			--cf-surface: #f8fafc;
+			--cf-ink: #1f2937;
+			--cf-ink-2: #6b7280;
+			--cf-gap: 3px;
+			/* 状态色默认值（ok），由 [data-state] 覆盖 */
+			--st: #059669;
+			--st-bg: rgba(5, 150, 105, 0.10);
+			--st-bd: rgba(5, 150, 105, 0.26);
 		}
 
-		/* 统计卡片 */
-		.cf-stats-card {
-			background: linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(6, 182, 212, 0.1) 100%);
-			border-radius: 12px;
-			padding: 20px;
-			margin-bottom: 24px;
-			border-left: 4px solid #3b82f6;
+		html.dark-mode #cfUsageModule {
+			--cf-green: #34d399;
+			--cf-blue: #60a5fa;
+			--cf-amber: #fbbf24;
+			--cf-red: #f87171;
+			--cf-track: rgba(255, 255, 255, 0.10);
+			--cf-line: rgba(255, 255, 255, 0.13);
+			--cf-surface: rgba(255, 255, 255, 0.05);
+			--cf-ink: #e5e5e5;
+			--cf-ink-2: #a0a0a0;
+			--st: #34d399;
+			--st-bg: rgba(52, 211, 153, 0.12);
+			--st-bd: rgba(52, 211, 153, 0.28);
 		}
 
-		.cf-stats-grid {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-			gap: 20px;
+		/* 状态色：ok / warn / danger（显式 rgba，不依赖 color-mix()，兼容旧版 Safari） */
+		#cfUsageModule[data-state="ok"] {
+			--st: #059669;
+			--st-bg: rgba(5, 150, 105, 0.10);
+			--st-bd: rgba(5, 150, 105, 0.26);
 		}
 
-		.cf-stat-item {
-			display: flex;
-			flex-direction: column;
+		#cfUsageModule[data-state="warn"] {
+			--st: #d97706;
+			--st-bg: rgba(217, 119, 6, 0.11);
+			--st-bd: rgba(217, 119, 6, 0.30);
 		}
 
-		.cf-stat-label {
-			font-size: 12px;
-			color: #6b7280;
-			margin-bottom: 8px;
-			text-transform: uppercase;
-			letter-spacing: 0.5px;
-			font-weight: 600;
+		#cfUsageModule[data-state="danger"] {
+			--st: #dc2626;
+			--st-bg: rgba(220, 38, 38, 0.11);
+			--st-bd: rgba(220, 38, 38, 0.30);
 		}
 
-		.cf-stat-value {
-			font-size: 24px;
-			font-weight: 700;
+		html.dark-mode #cfUsageModule[data-state="ok"] {
+			--st: #34d399;
+			--st-bg: rgba(52, 211, 153, 0.12);
+			--st-bd: rgba(52, 211, 153, 0.28);
 		}
 
-		.cf-value-green {
-			color: #10b981;
+		html.dark-mode #cfUsageModule[data-state="warn"] {
+			--st: #fbbf24;
+			--st-bg: rgba(251, 191, 36, 0.12);
+			--st-bd: rgba(251, 191, 36, 0.30);
 		}
 
-		.cf-value-blue {
-			color: #3b82f6;
+		html.dark-mode #cfUsageModule[data-state="danger"] {
+			--st: #f87171;
+			--st-bg: rgba(248, 113, 113, 0.12);
+			--st-bd: rgba(248, 113, 113, 0.30);
 		}
 
-		.cf-value-orange {
-			color: #f59e0b;
+		/* 标题行：把摘要并进去，折叠时标题行就是全部内容 */
+		#cfUsageModule .module-title {
+			margin-bottom: 0;
+			min-width: 0;
 		}
 
-		.cf-progress-header {
-			display: flex;
-			justify-content: space-between;
-			align-items: center;
-			margin-bottom: 12px;
-		}
-
-		.cf-progress-title {
-			font-size: 13px;
-			font-weight: 600;
-			color: #1f2937;
-		}
-
-		.cf-percentage-badge {
-			font-size: 13px;
-			font-weight: 600;
-			color: #f59e0b;
-			background: rgba(245, 158, 11, 0.1);
-			padding: 4px 12px;
-			border-radius: 20px;
-		}
-
-		.cf-progress-bar {
-			position: relative;
-			height: 28px;
-			background: linear-gradient(90deg, #9ca3af 0%, #6b7280 100%);
-			border-radius: 14px;
+		#cfUsageModule .module-label {
+			min-width: 0;
+			white-space: nowrap;
 			overflow: hidden;
-			box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.06);
+			text-overflow: ellipsis;
 		}
 
-		.cf-bar-segment {
-			position: absolute;
-			height: 100%;
-			border-radius: 0;
-			width: 0%;
-			transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+		#cfUsageModule .module-title .collapse-icon {
+			margin-left: 14px;
+		}
+
+		#cfUsageModule .cf-head-meta {
+			margin-left: auto;
 			display: flex;
 			align-items: center;
-			font-size: 11px;
-			font-weight: 700;
-			color: white;
-		}
-
-		.cf-bar-green {
-			background: linear-gradient(90deg, #10b981 0%, #059669 100%);
-			box-shadow: 0 0 12px rgba(16, 185, 129, 0.5);
+			flex-wrap: wrap;
+			gap: 6px 10px;
+			font-variant-numeric: tabular-nums;
+			font-feature-settings: "tnum";
+			min-width: 0;
 			justify-content: flex-end;
-			padding-right: 12px;
-			opacity: 0.9;
 		}
 
-		.cf-bar-blue {
-			background: linear-gradient(90deg, #3b82f6 0%, #1d4ed8 100%);
-			box-shadow: 0 0 12px rgba(59, 130, 246, 0.5);
-			justify-content: center;
+		#cfUsageModule .cf-head-pct {
+			font-size: 14px;
+			font-weight: 700;
+			letter-spacing: -0.01em;
+			color: var(--st);
+		}
+
+		#cfUsageModule .cf-head-rule {
+			display: block;
+			width: 1px;
+			height: 13px;
+			background: var(--cf-line);
+			flex: 0 0 1px;
+		}
+
+		/* 标题行继承 700，这里显式降回常规：只有「已用」加粗，「 / 配额」保持常规字重 */
+		#cfUsageModule .cf-head-nums {
+			font-size: 13px;
+			font-weight: 400;
+			color: var(--cf-ink-2);
+			white-space: nowrap;
+		}
+
+		#cfUsageModule .cf-head-nums b {
+			color: var(--cf-ink);
+			font-weight: 650;
+		}
+
+		#cfUsageModule .cf-head-left {
+			display: inline-flex;
+			align-items: baseline;
+			gap: 5px;
+			white-space: nowrap;
+			font-size: 11.5px;
+			color: var(--cf-ink-2);
+			padding: 3px 9px;
+			border-radius: 999px;
+			border: 1px solid var(--cf-line);
+			background: var(--cf-surface);
+		}
+
+		#cfUsageModule .cf-head-left b {
+			color: var(--cf-ink);
+			font-weight: 650;
+			font-size: 12.5px;
+			font-variant-numeric: tabular-nums;
+		}
+
+		#cfUsageModule[data-state="danger"] .cf-head-left b {
+			color: var(--cf-red);
+		}
+
+		/* 折叠态细条：5px，贴在标题下方（展开时隐藏） */
+		#cfUsageModule .cf-strip {
+			display: none;
+			margin-top: 14px;
+			height: 5px;
+			border-radius: 999px;
+			background: var(--cf-track);
+			overflow: hidden;
+			position: relative;
+		}
+
+		#cfUsageModule.collapsed .cf-strip {
+			display: flex;
+			gap: 2px;
+		}
+
+		#cfUsageModule .cf-strip i {
+			display: block;
+			height: 100%;
+			border-radius: 999px;
+			transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+		}
+
+		#cfUsageModule .cf-strip .s-w {
+			background: var(--cf-green);
+		}
+
+		#cfUsageModule .cf-strip .s-p {
+			background: var(--cf-blue);
+		}
+
+		/* 展开区 */
+		#cfUsageModule .cf-detail {
+			padding-top: 22px;
+		}
+
+		#cfUsageModule .cf-hero-top {
+			display: flex;
+			align-items: flex-end;
+			justify-content: space-between;
+			gap: 16px;
+			margin-bottom: 12px;
+			flex-wrap: wrap;
+		}
+
+		#cfUsageModule .cf-hero-label {
+			font-size: 12px;
+			letter-spacing: 0.06em;
+			color: var(--cf-ink-2);
+			font-weight: 600;
+			display: flex;
+			align-items: center;
+			gap: 9px;
+		}
+
+		#cfUsageModule .cf-state {
+			display: inline-flex;
+			align-items: center;
+			gap: 5px;
+			padding: 2px 8px;
+			border-radius: 999px;
+			font-size: 11px;
+			font-weight: 650;
+			letter-spacing: 0;
+			border: 1px solid var(--st-bd);
+			color: var(--st);
+			background: var(--st-bg);
+		}
+
+		#cfUsageModule .cf-state::before {
+			content: '';
+			width: 5px;
+			height: 5px;
+			border-radius: 50%;
+			background: currentColor;
+		}
+
+		#cfUsageModule .cf-hero-fig {
+			display: flex;
+			align-items: baseline;
+			gap: 8px;
+			font-variant-numeric: tabular-nums;
+			font-feature-settings: "tnum";
+		}
+
+		#cfUsageModule .cf-hero-fig b {
+			font-size: 26px;
+			font-weight: 700;
+			letter-spacing: -0.02em;
+			color: var(--cf-ink);
+			line-height: 1;
+		}
+
+		#cfUsageModule .cf-hero-fig span {
+			font-size: 13px;
+			color: var(--cf-ink-2);
+		}
+
+		/* 主进度条：12px，两段之间 3px 留白 */
+		#cfUsageModule .cf-meter {
+			display: flex;
+			gap: var(--cf-gap);
+			height: 12px;
+			border-radius: 999px;
+			background: var(--cf-track);
+			overflow: hidden;
+			box-shadow: inset 0 1px 2px rgba(16, 24, 40, 0.06);
+		}
+
+		#cfUsageModule .cf-seg {
+			height: 100%;
+			border-radius: 999px;
+			overflow: hidden;
+			transition: width 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+			min-width: 0;
+			box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+		}
+
+		#cfUsageModule .cf-seg--w {
+			background: var(--cf-green);
+		}
+
+		#cfUsageModule .cf-seg--p {
+			background: var(--cf-blue);
+		}
+
+		/* 明细账（替代原来的三张渐变大卡） */
+		#cfUsageModule .cf-lhead {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) 128px 92px 104px;
+			align-items: center;
+			gap: 14px;
+			padding: 0 2px 8px;
+			margin-top: 20px;
+			font-size: 10.5px;
+			letter-spacing: 0.07em;
+			color: var(--cf-ink-2);
+			font-weight: 600;
+			border-bottom: 1px solid var(--cf-line);
+		}
+
+		#cfUsageModule .cf-lhead span:not(:first-child) {
+			text-align: right;
+		}
+
+		#cfUsageModule .cf-ledger {
+			margin: 0;
+			padding: 0;
+			list-style: none;
+			border-top: 0;
+		}
+
+		#cfUsageModule .cf-ledger li {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) 128px 92px 104px;
+			align-items: center;
+			gap: 14px;
+			padding: 11px 2px;
+			border-bottom: 1px solid var(--cf-line);
+			transition: background 0.16s ease;
+		}
+
+		#cfUsageModule .cf-ledger li:hover {
+			background: var(--cf-surface);
+		}
+
+		#cfUsageModule .cf-ledger .k {
+			display: flex;
+			align-items: center;
+			gap: 9px;
+			font-size: 13px;
+			color: var(--cf-ink);
+			font-weight: 550;
+			min-width: 0;
+		}
+
+		#cfUsageModule .cf-ledger .k i {
+			width: 8px;
+			height: 8px;
+			border-radius: 50%;
+			flex: 0 0 8px;
+		}
+
+		#cfUsageModule .cf-ledger .k small {
+			font-weight: 400;
+			color: var(--cf-ink-2);
+			font-size: 11.5px;
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		#cfUsageModule .cf-ledger .v {
+			font-size: 15px;
+			font-weight: 650;
+			color: var(--cf-ink);
+			text-align: right;
+			font-variant-numeric: tabular-nums;
+			font-feature-settings: "tnum";
+		}
+
+		#cfUsageModule .cf-ledger .s,
+		#cfUsageModule .cf-ledger .q {
+			font-size: 12px;
+			color: var(--cf-ink-2);
+			text-align: right;
+			font-variant-numeric: tabular-nums;
+			font-feature-settings: "tnum";
+		}
+
+		#cfUsageModule .cf-ledger .cf-left-value.is-danger {
+			color: var(--cf-red);
+		}
+
+		/* 重置信息条 */
+		#cfUsageModule .cf-reset {
+			margin-top: 16px;
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			flex-wrap: wrap;
+			padding: 11px 14px;
+			border-radius: 10px;
+			border: 1px solid rgba(217, 119, 6, 0.24);
+			border-left-width: 3px;
+			border-left-color: var(--cf-amber);
+			background: rgba(217, 119, 6, 0.06);
+		}
+
+		html.dark-mode #cfUsageModule .cf-reset {
+			border-color: rgba(251, 191, 36, 0.26);
+			border-left-color: var(--cf-amber);
+			background: rgba(251, 191, 36, 0.07);
+		}
+
+		#cfUsageModule .cf-reset .ic {
+			color: var(--cf-amber);
+			display: flex;
+			flex: 0 0 auto;
+		}
+
+		#cfUsageModule .cf-reset .ic svg {
+			width: 15px;
+			height: 15px;
+		}
+
+		#cfUsageModule .cf-reset .txt {
+			font-size: 12.5px;
+			color: var(--cf-ink-2);
+			line-height: 1.55;
+			min-width: 0;
+		}
+
+		#cfUsageModule .cf-reset .txt b {
+			color: var(--cf-ink);
+			font-weight: 650;
+		}
+
+		#cfUsageModule .cf-reset .cd {
+			font-variant-numeric: tabular-nums;
+			font-feature-settings: "tnum";
+			font-weight: 700;
+			color: var(--cf-amber);
+			letter-spacing: 0.02em;
+		}
+
+		#cfUsageModule .cf-reset .spacer {
+			margin-left: auto;
+		}
+
+		#cfUsageModule .cf-reset .stamp {
+			font-size: 11px;
+			color: var(--cf-ink-2);
+			font-variant-numeric: tabular-nums;
+			white-space: nowrap;
 			opacity: 0.85;
 		}
 
-		.cf-percentage-center {
-			position: absolute;
-			width: 100%;
-			height: 100%;
-			display: flex;
-			align-items: center;
-			justify-content: center;
-			font-size: 13px;
-			font-weight: 700;
-			color: white;
-			text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+		/* 响应式：与真实页面 768px 断点对齐 */
+		@media (max-width: 768px) {
+			#cfUsageModule {
+				padding: 16px;
+				border-radius: 12px;
+			}
+
+			#cfUsageModule .module-title {
+				font-size: 17px;
+				line-height: 1.35;
+			}
+
+			#cfUsageModule .module-icon {
+				width: 30px;
+				height: 30px;
+				flex: 0 0 30px;
+				border-radius: 9px;
+			}
+
+			#cfUsageModule .module-icon svg {
+				width: 18px;
+				height: 18px;
+			}
+			/* 折叠箭头不跟着 768 降档：全站箭头只在 480 才缩小（18/5 → 16/3），
+			   这里若跟着缩，其在 481–768 区间会比相邻模块小一圈。 */
 		}
 
-		/* 信息提示框 */
-		.cf-info-box {
-			background: linear-gradient(135deg, rgba(249, 115, 22, 0.05) 0%, rgba(234, 179, 8, 0.05) 100%);
-			border: 1px solid rgba(249, 115, 22, 0.2);
-			border-radius: 8px;
-			padding: 14px;
-			margin-bottom: 0;
-			display: flex;
-			gap: 12px;
-			align-items: flex-start;
-		}
+		@media (max-width: 640px) {
 
-		.cf-info-icon {
-			font-size: 16px;
-			flex-shrink: 0;
-		}
+			/* 摘要换到第二行：标题行只留 图标 + 标题 + 箭头，避免中文标题被挤压折行 */
+			#cfUsageModule .module-title {
+				flex-wrap: wrap;
+			}
 
-		.cf-info-text {
-			font-size: 13px;
-			color: #6b7280;
-			line-height: 1.6;
-		}
+			#cfUsageModule .module-title .collapse-icon {
+				margin-left: auto;
+			}
 
-		.cf-info-text strong {
-			color: #1f2937;
-		}
+			#cfUsageModule .cf-head-meta {
+				flex: 1 0 100%;
+				margin-left: 0;
+				order: 4;
+				gap: 6px 8px;
+				justify-content: flex-start;
+				padding-top: 9px;
+				border-top: 1px solid var(--cf-line);
+				margin-top: 2px;
+			}
 
-		.cf-highlight {
-			color: #f59e0b !important;
-		}
+			#cfUsageModule .cf-head-pct {
+				font-size: 15px;
+			}
 
-		/* 倒计时数字样式 */
-		.countdown-numbers {
-			color: #f59e0b;
-			font-weight: bold;
-		}
+			#cfUsageModule .cf-head-left {
+				margin-left: auto;
+				padding: 3px 8px;
+				font-size: 11.5px;
+			}
 
-		/* 倒计时文字样式 */
-		.countdown-text {
-			color: #6b7280;
-		}
-
-		/* 响应式布局：桌面端隐藏换行符，移动端显示 */
-		@media (min-width: 768px) {
-			.cf-info-text br {
+			/* 摘要行已在正上方，「已用/配额」不再重复一次 */
+			#cfUsageModule .cf-hero-fig {
 				display: none;
 			}
 
-			.cf-info-text {
-				white-space: nowrap;
+			#cfUsageModule .cf-ledger li,
+			#cfUsageModule .cf-lhead {
+				grid-template-columns: minmax(0, 1fr) 96px 74px;
+				gap: 10px;
+			}
+
+			#cfUsageModule .cf-ledger li {
+				padding: 10px 2px;
+			}
+
+			#cfUsageModule .cf-ledger .q,
+			#cfUsageModule .cf-lhead span:nth-child(4) {
+				display: none;
+			}
+
+			#cfUsageModule .cf-ledger .k small {
+				display: none;
+			}
+
+			#cfUsageModule .cf-reset {
+				padding: 10px 12px;
+				gap: 8px;
+			}
+
+			#cfUsageModule .cf-reset .stamp {
+				display: none;
+			}
+
+			#cfUsageModule .cf-reset-extra {
+				display: none;
 			}
 		}
 
-		@media (max-width: 767px) {
-			.cf-info-text br {
-				display: block;
+		/* 极窄屏（≤380）：只留百分比与剩余，避免摘要折行 */
+		@media (max-width: 380px) {
+
+			#cfUsageModule .cf-head-nums,
+			#cfUsageModule .cf-head-rule {
+				display: none;
+			}
+		}
+
+		/* 480 档：跟随全局 480 断点的尺寸（#cfUsageModule 优先级高于 .module-*，必须显式降一档，
+		   否则本模块的图标/内边距会停在上面的 768 档，比相邻模块大一圈） */
+		@media (max-width: 480px) {
+
+			#cfUsageModule {
+				padding: 12px;
+				border-radius: 10px;
 			}
 
-			.cf-info-text {
-				white-space: normal;
+			#cfUsageModule .module-title {
+				font-size: 15px;
+			}
+
+			#cfUsageModule .module-icon {
+				width: 28px;
+				height: 28px;
+				flex: 0 0 28px;
+				border-radius: 8px;
+			}
+
+			#cfUsageModule .module-icon svg {
+				width: 17px;
+				height: 17px;
+			}
+
+			#cfUsageModule .module-title .collapse-icon {
+				width: 16px;
+				height: 16px;
+				padding: 3px;
 			}
 		}
 
-		/* ==================== 深色模式支持 ==================== */
+		@media (prefers-reduced-motion: reduce) {
 
-		html.dark-mode .cf-stats-card {
-			background: linear-gradient(135deg, rgba(59, 130, 246, 0.2) 0%, rgba(6, 182, 212, 0.2) 100%);
-			border-left-color: #3b82f6;
-		}
-
-		html.dark-mode .cf-stat-label {
-			color: var(--text-secondary);
-		}
-
-		html.dark-mode .cf-progress-title {
-			color: var(--text-primary);
-		}
-
-		html.dark-mode .cf-percentage-badge {
-			color: #fbbf24;
-			background: rgba(251, 191, 36, 0.1);
-		}
-
-		html.dark-mode .cf-progress-bar {
-			background: linear-gradient(90deg, #111827 0%, #0f172a 100%);
-		}
-
-		html.dark-mode .cf-percentage-center {
-			color: white;
-		}
-
-		html.dark-mode .cf-info-box {
-			background: linear-gradient(135deg, rgba(249, 115, 22, 0.1) 0%, rgba(234, 179, 8, 0.1) 100%);
-			border-color: rgba(249, 115, 22, 0.3);
-		}
-
-		html.dark-mode .cf-info-text {
-			color: var(--text-secondary);
-		}
-
-		html.dark-mode .cf-info-text strong {
-			color: var(--text-primary);
-		}
-
-		html.dark-mode .cf-highlight {
-			color: #fbbf24 !important;
-		}
-
-		/* 深色模式倒计时数字样式 */
-		html.dark-mode .countdown-numbers {
-			color: #fbbf24;
-			font-weight: bold;
-		}
-
-		/* 深色模式倒计时文字样式 */
-		html.dark-mode .countdown-text {
-			color: #9ca3af;
+			#cfUsageModule .cf-strip i,
+			#cfUsageModule .cf-seg {
+				transition: none;
+			}
 		}
 
 		/* 网络信息卡片样式 */
@@ -13871,17 +14210,9 @@
 			box-shadow: none !important;
 		}
 
-		html.low-performance-mode .cf-bar-segment {
+		html.low-performance-mode .cf-seg,
+		html.low-performance-mode .cf-strip i {
 			transition: none !important;
-		}
-
-		html.low-performance-mode .cf-bar-green,
-		html.low-performance-mode .cf-bar-blue {
-			box-shadow: none !important;
-		}
-
-		html.low-performance-mode .cf-percentage-center {
-			text-shadow: none !important;
 		}
 
 		/* 集中的小屏幕适配：保持桌面布局不变，仅降低平板和手机端的信息密度 */
@@ -14114,46 +14445,8 @@
 				font-size: 11px;
 			}
 
-			.cf-usage-wrapper {
-				padding: 14px 0 0;
-			}
-
-			.cf-stats-card {
-				padding: 14px;
-				margin-bottom: 14px;
-			}
-
-			.cf-stats-grid {
-				grid-template-columns: repeat(3, minmax(0, 1fr));
-				gap: 8px;
-			}
-
-			.cf-stat-label {
-				margin-bottom: 5px;
-				font-size: 10px;
-			}
-
-			.cf-stat-value {
-				font-size: 19px;
-			}
-
-			.cf-progress-bar {
-				height: 22px;
-			}
-
-			.cf-info-box {
-				gap: 8px;
-				padding: 10px;
-			}
-
-			.cf-info-text {
-				min-width: 0;
-				font-size: 11px;
-				line-height: 1.5;
-				white-space: normal;
-				word-break: break-word;
-				overflow-wrap: anywhere;
-			}
+			/* CF 使用统计模块（#cfUsageModule）的移动端规则随组件样式一起维护，
+			   见「CF 使用统计模块样式」区块内的 768 / 640 / 380 断点 */
 
 			.social-links {
 				flex-wrap: wrap;
@@ -14445,24 +14738,6 @@
 			.network-card,
 			.latency-card {
 				padding: 10px;
-			}
-
-			.cf-stats-card {
-				padding: 10px;
-				border-left-width: 3px;
-			}
-
-			.cf-stats-grid {
-				gap: 5px;
-			}
-
-			.cf-stat-label {
-				font-size: 9px;
-				text-transform: none;
-			}
-
-			.cf-stat-value {
-				font-size: 16px;
 			}
 
 			.social-links {
@@ -14924,6 +15199,1631 @@
 				width: auto;
 			}
 		}
+
+		/* ==================== 节点配置向导 ==================== */
+		/* 视觉规范：admin/_design/node-config-wizard-v2.html（组件前缀 nw-）
+		   色值全部沿用页面既有 token，不新增 CSS 变量：
+		   品牌渐变 #faab41 → #f6821f、品牌文字 #c2410c、浅橙底 #fff7ed、描边 #e5e7eb、
+		   正文 #1f2937、次级 #667085、深色面板 rgba(39,39,39,.95) / 描边 #333 */
+
+		/* ---------- 右下角浮动入口 ---------- */
+		/* 仅在节点配置数据拉取成功后出现：display:none → .show
+		   任何尺寸测量都必须发生在 .show 之后（display:none 时量不到） */
+		.nw-fab {
+			position: fixed;
+			right: 24px;
+			bottom: 24px;
+			z-index: 900000;
+			display: none;
+			align-items: center;
+			gap: 10px;
+			height: 52px;
+			padding: 8px 12px 8px 8px;
+			border: 0;
+			border-radius: 16px;
+			background: linear-gradient(135deg, #faab41 0, #f6821f 100%);
+			color: #fff;
+			font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+			cursor: grab;
+			box-shadow: 0 12px 28px rgba(246, 130, 31, .34), 0 2px 6px rgba(16, 24, 40, .14);
+			transition: transform .2s cubic-bezier(.22, 1, .36, 1), box-shadow .2s cubic-bezier(.22, 1, .36, 1),
+				opacity .2s cubic-bezier(.22, 1, .36, 1);
+			/* 拖拽定位：鼠标按下即可拖，触摸/笔长按进入拖拽；屏蔽文本选中与移动端长按系统菜单 */
+			touch-action: none;
+			user-select: none;
+			-webkit-user-select: none;
+			-webkit-touch-callout: none;
+			/* 拖到贴近右边缘时 left 固定，固定定位的 width:auto 会退化成 shrink-to-fit 把文字挤成多行，
+			   nowrap 让 min-content = 整行宽度，按钮尺寸才不会被拖拽位置改变 */
+			white-space: nowrap;
+		}
+
+		/* 顶部高光：避免大面积纯渐变显得平 */
+		.nw-fab::after {
+			content: '';
+			position: absolute;
+			inset: 0;
+			border-radius: inherit;
+			pointer-events: none;
+			background: linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 46%);
+		}
+
+		.nw-fab.show {
+			display: inline-flex;
+			animation: nwFabIn .32s cubic-bezier(.22, 1, .36, 1) both;
+		}
+
+		.nw-fab-orb {
+			width: 36px;
+			height: 36px;
+			flex: 0 0 36px;
+			border-radius: 11px;
+			display: grid;
+			place-items: center;
+			background: rgba(255, 255, 255, .18);
+			box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .34);
+		}
+
+		.nw-fab-orb svg {
+			width: 20px;
+			height: 20px;
+			fill: none;
+			stroke: currentColor;
+			stroke-width: 1.9;
+			stroke-linecap: round;
+			stroke-linejoin: round;
+		}
+
+		.nw-fab-txt {
+			display: grid;
+			gap: 2px;
+			text-align: left;
+			line-height: 1.25;
+		}
+
+		.nw-fab-txt b {
+			font-size: 13px;
+			font-weight: 700;
+			letter-spacing: .2px;
+		}
+
+		.nw-fab-txt i {
+			font-style: normal;
+			font-size: 10.5px;
+			font-weight: 600;
+			color: rgba(255, 255, 255, .9);
+			letter-spacing: .2px;
+		}
+
+		/* 2 × 3 拖拽把手：把「能拖」这件事在界面上显示出来 */
+		.nw-fab-grip {
+			display: grid;
+			grid-template-columns: repeat(2, 2.5px);
+			grid-auto-rows: 2.5px;
+			gap: 2.5px;
+			margin-left: 2px;
+			opacity: .5;
+			transition: opacity .2s cubic-bezier(.22, 1, .36, 1);
+		}
+
+		.nw-fab-grip i {
+			display: block;
+			background: #fff;
+			border-radius: 50%;
+		}
+
+		.nw-fab:hover {
+			transform: translateY(-2px);
+			box-shadow: 0 16px 34px rgba(246, 130, 31, .46), 0 3px 8px rgba(16, 24, 40, .16);
+		}
+
+		.nw-fab:hover .nw-fab-grip,
+		.nw-fab.is-dragging .nw-fab-grip {
+			opacity: .95;
+		}
+
+		.nw-fab:active {
+			transform: translateY(0);
+		}
+
+		.nw-fab:focus-visible {
+			outline: 0;
+			box-shadow: 0 0 0 3px #fff, 0 0 0 6px rgba(246, 130, 31, .55), 0 12px 28px rgba(246, 130, 31, .34);
+		}
+
+		/* 拖拽态：位置改由 inline left/top 接管，这里的 transform 只做视觉放大。
+		   animation:none 是必需的：.show 的 nwFabIn 带 fill-mode:both，动画层优先级高于普通声明，
+		   不清掉的话 scale 会被动画残留的 transform 覆盖 */
+		.nw-fab.is-dragging {
+			transform: scale(1.035);
+			box-shadow: 0 20px 40px rgba(246, 130, 31, .5);
+			cursor: grabbing;
+			transition: none;
+			animation: none;
+		}
+
+		/* 拖拽中不要叠加 hover 的 translateY 位移 */
+		.nw-fab.is-dragging:hover {
+			transform: scale(1.035);
+		}
+
+		/* 越界自愈：240ms 滑回默认右下角（clampFabToViewport 临时加上这个类） */
+		.nw-fab.is-snapping {
+			transition: left .24s cubic-bezier(.22, 1, .36, 1), top .24s cubic-bezier(.22, 1, .36, 1),
+				box-shadow .2s cubic-bezier(.22, 1, .36, 1);
+		}
+
+		@keyframes nwFabIn {
+			from {
+				opacity: 0;
+				transform: translateY(16px) scale(.94);
+			}
+
+			to {
+				opacity: 1;
+				transform: translateY(0) scale(1);
+			}
+		}
+
+		/* ---------- 弹窗外壳：头部 / 进度条 / 正文 / 底部 三段式 ---------- */
+		#nodeConfigWizardModal {
+			padding: 20px;
+		}
+
+		#nodeConfigConfirmModal {
+			padding: 20px;
+		}
+
+		.nw-shell {
+			position: relative;
+			display: flex;
+			flex-direction: column;
+			width: 100%;
+			max-width: 600px;
+			max-height: 88vh;
+			overflow: hidden;
+			background: #fff;
+			border: 1px solid #e5e7eb;
+			border-radius: 18px;
+			box-shadow: 0 22px 56px rgba(16, 24, 40, .16);
+			color: #1f2937;
+			text-align: left;
+			animation: nwPop .26s cubic-bezier(.22, 1, .36, 1) both;
+		}
+
+		.nw-head {
+			position: relative;
+			display: flex;
+			align-items: flex-start;
+			gap: 12px;
+			flex: 0 0 auto;
+			padding: 18px 20px 14px;
+		}
+
+		.nw-mark {
+			width: 38px;
+			height: 38px;
+			flex: 0 0 38px;
+			border-radius: 11px;
+			display: grid;
+			place-items: center;
+			background: #fff7ed;
+			border: 1px solid #fed7aa;
+			color: #c2410c;
+		}
+
+		.nw-mark svg {
+			width: 20px;
+			height: 20px;
+			fill: none;
+			stroke: currentColor;
+			stroke-width: 1.9;
+			stroke-linecap: round;
+			stroke-linejoin: round;
+		}
+
+		.nw-hd-txt {
+			min-width: 0;
+			flex: 1;
+		}
+
+		.nw-hd-txt h3 {
+			margin: 0;
+			font-size: 16.5px;
+			font-weight: 800;
+			line-height: 1.4;
+			letter-spacing: .2px;
+			color: #0f172a;
+		}
+
+		.nw-hd-txt p {
+			margin: 4px 0 0;
+			font-size: 12px;
+			line-height: 1.65;
+			color: #667085;
+		}
+
+		.nw-x {
+			flex: 0 0 auto;
+			width: 30px;
+			height: 30px;
+			margin: -2px -4px 0 0;
+			display: grid;
+			place-items: center;
+			border: 0;
+			border-radius: 9px;
+			background: transparent;
+			color: #98a2b3;
+			font-family: inherit;
+			font-size: 20px;
+			line-height: 1;
+			cursor: pointer;
+			transition: .16s ease;
+		}
+
+		.nw-x:hover {
+			background: #f1f5f9;
+			color: #1f2937;
+		}
+
+		.nw-x:focus-visible {
+			outline: 2px solid #f6821f;
+			outline-offset: 2px;
+		}
+
+		.nw-prog {
+			position: relative;
+			flex: 0 0 auto;
+			height: 3px;
+			overflow: hidden;
+			background: #f1f5f9;
+		}
+
+		.nw-prog i {
+			position: absolute;
+			left: 0;
+			top: 0;
+			bottom: 0;
+			width: 18%;
+			background: linear-gradient(135deg, #faab41 0, #f6821f 100%);
+			border-radius: 0 3px 3px 0;
+			transition: width .32s cubic-bezier(.22, 1, .36, 1);
+		}
+
+		/* 正文是唯一滚动区：靠 display:grid + gap 排间距。
+		   所以 JS 里显隐必须写 display:'grid'，写成 'block' 会让 gap 全部失效、块与块贴死 */
+		.nw-body {
+			display: grid;
+			gap: 16px;
+			flex: 1 1 auto;
+			min-height: 0;
+			padding: 16px 20px 18px;
+			overflow-y: auto;
+			overscroll-behavior: contain;
+		}
+
+		/* 列表可滚动时底部渐隐，提示「下面还有」 */
+		.nw-body.can-scroll {
+			-webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 28px), transparent);
+			mask-image: linear-gradient(180deg, #000 calc(100% - 28px), transparent);
+		}
+
+		.nw-foot {
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			flex: 0 0 auto;
+			padding: 14px 20px;
+			border-top: 1px solid #e5e7eb;
+			background: #fff;
+		}
+
+		.nw-grow {
+			flex: 1;
+			min-width: 0;
+		}
+
+		/* 按钮：圆角 12px 与后台 .btn 一致 */
+		.nw-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			gap: 7px;
+			height: 40px;
+			padding: 0 18px;
+			border: 0;
+			border-radius: 12px;
+			font-family: inherit;
+			font-size: 13px;
+			font-weight: 700;
+			letter-spacing: .3px;
+			cursor: pointer;
+			transition: .2s cubic-bezier(.22, 1, .36, 1);
+			white-space: nowrap;
+		}
+
+		.nw-btn-primary {
+			background: linear-gradient(135deg, #faab41 0, #f6821f 100%);
+			color: #fff;
+			box-shadow: 0 6px 16px rgba(246, 130, 31, .28);
+		}
+
+		.nw-btn-primary:hover:not(:disabled) {
+			transform: translateY(-1px);
+			box-shadow: 0 10px 22px rgba(246, 130, 31, .36);
+		}
+
+		.nw-btn-primary:active:not(:disabled) {
+			transform: translateY(0);
+		}
+
+		.nw-btn-primary:disabled {
+			background: #f1f5f9;
+			color: #98a2b3;
+			box-shadow: none;
+			cursor: not-allowed;
+		}
+
+		.nw-btn-ghost {
+			background: #f1f5f9;
+			color: #667085;
+		}
+
+		.nw-btn-ghost:hover {
+			background: #ffedd5;
+			color: #c2410c;
+		}
+
+		.nw-btn-text {
+			background: transparent;
+			color: #667085;
+			padding: 0 10px;
+		}
+
+		.nw-btn-text:hover {
+			color: #c2410c;
+			background: #fff7ed;
+		}
+
+		.nw-btn-sm {
+			height: 32px;
+			padding: 0 13px;
+			font-size: 12px;
+			border-radius: 10px;
+		}
+
+		.nw-btn:focus-visible {
+			outline: 2px solid #f6821f;
+			outline-offset: 2px;
+		}
+
+		.nw-spin {
+			width: 13px;
+			height: 13px;
+			flex: 0 0 13px;
+			border-radius: 50%;
+			border: 2px solid rgba(255, 255, 255, .45);
+			border-top-color: #fff;
+			animation: nwSpin .7s linear infinite;
+		}
+
+		/* 浅色底上的旋转圈：品牌橙描边 */
+		.nw-spin-brand {
+			border-color: rgba(246, 130, 31, .3);
+			border-top-color: currentColor;
+		}
+
+		@keyframes nwSpin {
+			to {
+				transform: rotate(360deg);
+			}
+		}
+
+		/* ---------- 问题块 ---------- */
+		.nw-q {
+			position: relative;
+			display: grid;
+			gap: 10px;
+		}
+
+		.nw-q-head {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+		}
+
+		.nw-q-num {
+			flex: 0 0 auto;
+			padding: 2px 6px;
+			border-radius: 6px;
+			background: #fff7ed;
+			border: 1px solid #fed7aa;
+			color: #c2410c;
+			font-family: 'Fira Code', 'Consolas', monospace;
+			font-size: 10.5px;
+			font-weight: 700;
+		}
+
+		.nw-q-head b {
+			flex: 1;
+			min-width: 0;
+			font-size: 13px;
+			font-weight: 700;
+			color: #0f172a;
+		}
+
+		.nw-q-hint {
+			flex: 0 0 auto;
+			font-size: 10.5px;
+			font-weight: 600;
+			color: #98a2b3;
+			white-space: nowrap;
+		}
+
+		.nw-q-hint.is-req {
+			color: #c2410c;
+		}
+
+		/* Q1 二选一卡片：label 包原生 radio，点击与键盘都走浏览器默认行为 */
+		.nw-choices {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			gap: 10px;
+		}
+
+		.nw-choice {
+			position: relative;
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			padding: 11px 12px;
+			border: 1px solid #e5e7eb;
+			border-radius: 12px;
+			background: #fff;
+			color: #1f2937;
+			font-family: inherit;
+			text-align: left;
+			cursor: pointer;
+			user-select: none;
+			transition: .18s cubic-bezier(.22, 1, .36, 1);
+		}
+
+		.nw-choice:hover {
+			border-color: #fed7aa;
+			background: #fff7ed;
+		}
+
+		.nw-choice:focus-within {
+			outline: 2px solid #f6821f;
+			outline-offset: 2px;
+		}
+
+		.nw-choice-ic {
+			width: 30px;
+			height: 30px;
+			flex: 0 0 30px;
+			border-radius: 9px;
+			display: grid;
+			place-items: center;
+			background: #f1f5f9;
+			color: #667085;
+			transition: .18s cubic-bezier(.22, 1, .36, 1);
+		}
+
+		.nw-choice-ic svg {
+			width: 16px;
+			height: 16px;
+			fill: none;
+			stroke: currentColor;
+			stroke-width: 1.8;
+			stroke-linecap: round;
+			stroke-linejoin: round;
+		}
+
+		.nw-choice-txt {
+			display: grid;
+			gap: 1px;
+			min-width: 0;
+		}
+
+		.nw-choice-txt b {
+			font-size: 12.5px;
+			font-weight: 700;
+			color: #0f172a;
+			letter-spacing: .2px;
+		}
+
+		.nw-choice-txt span {
+			font-size: 10.5px;
+			color: #98a2b3;
+		}
+
+		.nw-choice-check {
+			position: absolute;
+			top: 9px;
+			right: 9px;
+			width: 15px;
+			height: 15px;
+			border-radius: 50%;
+			border: 1.5px solid #e5e7eb;
+			background: #fff;
+			display: grid;
+			place-items: center;
+			transition: .18s cubic-bezier(.22, 1, .36, 1);
+		}
+
+		.nw-choice-check svg {
+			width: 9px;
+			height: 9px;
+			fill: none;
+			stroke: #fff;
+			stroke-width: 3;
+			stroke-linecap: round;
+			stroke-linejoin: round;
+			opacity: 0;
+			transition: .18s cubic-bezier(.22, 1, .36, 1);
+		}
+
+		.nw-choice[aria-checked="true"] {
+			border-color: #f6821f;
+			background: #fff7ed;
+			box-shadow: 0 0 0 3px rgba(246, 130, 31, .1);
+		}
+
+		.nw-choice[aria-checked="true"] .nw-choice-ic {
+			background: linear-gradient(135deg, #faab41 0, #f6821f 100%);
+			color: #fff;
+		}
+
+		.nw-choice[aria-checked="true"] .nw-choice-txt b {
+			color: #c2410c;
+		}
+
+		.nw-choice[aria-checked="true"] .nw-choice-check {
+			background: #f6821f;
+			border-color: #f6821f;
+		}
+
+		.nw-choice[aria-checked="true"] .nw-choice-check svg {
+			opacity: 1;
+		}
+
+		/* Q2 / Q3：否 / 是 分段控件（真实状态仍由隐藏的原生 checkbox 承载） */
+		.nw-seg {
+			flex: 0 0 auto;
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			gap: 3px;
+			width: 190px;
+			max-width: 100%;
+			padding: 3px;
+			border-radius: 11px;
+			background: #f1f5f9;
+			border: 1px solid #e5e7eb;
+		}
+
+		.nw-seg-btn {
+			position: relative;
+			height: 28px;
+			border: 0;
+			border-radius: 8px;
+			background: transparent;
+			font-family: inherit;
+			font-size: 12px;
+			font-weight: 700;
+			color: #667085;
+			cursor: pointer;
+			transition: .16s cubic-bezier(.22, 1, .36, 1);
+		}
+
+		/* 视觉 28px，命中区上下外扩到 44px（触控下限） */
+		.nw-seg-btn::before {
+			content: '';
+			position: absolute;
+			inset: -8px 0;
+		}
+
+		.nw-seg-btn:hover {
+			color: #1f2937;
+		}
+
+		.nw-seg-btn[aria-pressed="true"] {
+			background: #fff;
+			color: #c2410c;
+			box-shadow: 0 1px 2px rgba(16, 24, 40, .05);
+		}
+
+		.nw-seg-btn:focus-visible {
+			outline: 2px solid #f6821f;
+			outline-offset: 1px;
+		}
+
+		.nw-yn-row {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			flex-wrap: wrap;
+			gap: 12px;
+		}
+
+		.nw-yn-row > p {
+			flex: 1;
+			min-width: 150px;
+			margin: 0 0 0 36px;
+			font-size: 11.5px;
+			line-height: 1.6;
+			color: #98a2b3;
+		}
+
+		/* Q3 条件题：0fr → 1fr 做高度过渡，不再整块突然插入把按钮顶走 */
+		.nw-q.is-conditional {
+			display: grid;
+			grid-template-rows: 0fr;
+			gap: 0;
+			margin-top: -16px;
+			opacity: 0;
+			pointer-events: none;
+			transition: grid-template-rows .3s cubic-bezier(.22, 1, .36, 1), opacity .24s cubic-bezier(.22, 1, .36, 1),
+				margin .3s cubic-bezier(.22, 1, .36, 1);
+		}
+
+		.nw-q.is-conditional > div {
+			min-height: 0;
+			overflow: hidden;
+		}
+
+		.nw-q.is-conditional.is-shown {
+			grid-template-rows: 1fr;
+			margin-top: 0;
+			opacity: 1;
+			pointer-events: auto;
+		}
+
+		/* 说明行 */
+		.nw-note {
+			display: flex;
+			align-items: flex-start;
+			gap: 7px;
+			padding: 8px 10px;
+			border-radius: 9px;
+			background: #f8fafc;
+			border: 1px solid #eef2f6;
+			font-size: 11px;
+			line-height: 1.65;
+			color: #667085;
+		}
+
+		.nw-note svg {
+			width: 13px;
+			height: 13px;
+			flex: 0 0 13px;
+			margin-top: 1px;
+			fill: none;
+			stroke: #98a2b3;
+			stroke-width: 1.9;
+			stroke-linecap: round;
+			stroke-linejoin: round;
+		}
+
+		/* ---------- 结果区 ---------- */
+		.nw-res-head {
+			display: flex;
+			align-items: flex-start;
+			justify-content: space-between;
+			gap: 12px;
+		}
+
+		.nw-res-title {
+			display: flex;
+			align-items: center;
+			gap: 7px;
+			margin: 0;
+			font-size: 14px;
+			font-weight: 800;
+			line-height: 1.4;
+			color: #0f172a;
+		}
+
+		.nw-res-title em {
+			flex: 0 0 auto;
+			padding: 1px 6px;
+			border-radius: 6px;
+			background: #fff7ed;
+			border: 1px solid #fed7aa;
+			color: #c2410c;
+			font-family: 'Fira Code', 'Consolas', monospace;
+			font-size: 10.5px;
+			font-style: normal;
+			font-weight: 700;
+		}
+
+		.nw-res-title em:empty {
+			display: none;
+		}
+
+		.nw-res-sub {
+			margin: 3px 0 0;
+			font-size: 11px;
+			color: #98a2b3;
+		}
+
+		.nw-chip-back {
+			flex: 0 0 auto;
+			display: inline-flex;
+			align-items: center;
+			gap: 5px;
+			height: 28px;
+			padding: 0 11px;
+			border: 1px solid #e5e7eb;
+			border-radius: 999px;
+			background: #fff;
+			color: #667085;
+			font-family: inherit;
+			font-size: 11.5px;
+			font-weight: 700;
+			cursor: pointer;
+			white-space: nowrap;
+			transition: .16s cubic-bezier(.22, 1, .36, 1);
+		}
+
+		.nw-chip-back:hover {
+			border-color: #fed7aa;
+			color: #c2410c;
+			background: #fff7ed;
+		}
+
+		.nw-chip-back svg {
+			width: 12px;
+			height: 12px;
+			fill: none;
+			stroke: currentColor;
+			stroke-width: 2.4;
+			stroke-linecap: round;
+			stroke-linejoin: round;
+		}
+
+		.nw-chip-back:focus-visible {
+			outline: 2px solid #f6821f;
+			outline-offset: 2px;
+		}
+
+		/* 状态条四态：loading / ready(is-ok) / empty / error */
+		.nw-status {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			padding: 9px 11px;
+			border-radius: 10px;
+			font-size: 11.5px;
+			line-height: 1.6;
+			background: #f8fafc;
+			border: 1px solid #eef2f6;
+			color: #667085;
+		}
+
+		.nw-status svg {
+			width: 14px;
+			height: 14px;
+			flex: 0 0 14px;
+			fill: none;
+			stroke: currentColor;
+			stroke-width: 2.2;
+			stroke-linecap: round;
+			stroke-linejoin: round;
+		}
+
+		.nw-status > span {
+			min-width: 0;
+		}
+
+		.nw-status.is-loading {
+			background: #fff7ed;
+			border-color: #fed7aa;
+			color: #c2410c;
+		}
+
+		.nw-status.is-ok {
+			background: rgba(16, 185, 129, .08);
+			border-color: #a7f3d0;
+			color: #047857;
+		}
+
+		.nw-status.is-empty {
+			background: #fffbeb;
+			border-color: #fde68a;
+			color: #92400e;
+		}
+
+		.nw-status.is-error {
+			background: #fef2f2;
+			border-color: #fecaca;
+			color: #b91c1c;
+		}
+
+		/* 空状态时不要占掉 grid 的一行间距 */
+		.nw-status:empty {
+			display: none;
+		}
+
+		.nw-list {
+			display: grid;
+			gap: 8px;
+		}
+
+		.nw-tpl {
+			position: relative;
+			display: block;
+			width: 100%;
+			padding: 11px 34px 11px 12px;
+			border: 1px solid #e5e7eb;
+			border-radius: 12px;
+			background: #fff;
+			font-family: inherit;
+			color: #1f2937;
+			text-align: left;
+			cursor: pointer;
+			transition: .18s cubic-bezier(.22, 1, .36, 1);
+		}
+
+		.nw-tpl:hover {
+			border-color: #fed7aa;
+			background: #fff7ed;
+			box-shadow: 0 6px 18px rgba(246, 130, 31, .12);
+		}
+
+		.nw-tpl:focus-visible {
+			outline: 2px solid #f6821f;
+			outline-offset: 2px;
+		}
+
+		.nw-tpl-top {
+			display: flex;
+			align-items: center;
+			flex-wrap: wrap;
+			gap: 7px;
+		}
+
+		.nw-badge {
+			padding: 2px 6px;
+			border-radius: 5px;
+			background: linear-gradient(135deg, #faab41 0, #f6821f 100%);
+			color: #fff;
+			font-size: 9.5px;
+			font-weight: 800;
+			letter-spacing: .4px;
+		}
+
+		.nw-tpl-name {
+			font-size: 12.5px;
+			font-weight: 700;
+			color: #0f172a;
+			letter-spacing: .1px;
+		}
+
+		.nw-tpl-id {
+			margin-left: auto;
+			font-family: 'Fira Code', 'Consolas', monospace;
+			font-size: 10.5px;
+			font-weight: 700;
+			color: #98a2b3;
+		}
+
+		.nw-meta {
+			display: flex;
+			align-items: center;
+			gap: 6px;
+			margin-top: 5px;
+		}
+
+		/* 推荐指数：实心星绝对定位覆盖在灰色底星上，靠 width 裁切出小数星级 */
+		.nw-stars {
+			position: relative;
+			display: inline-block;
+			font-size: 11.5px;
+			line-height: 1;
+			letter-spacing: 1.4px;
+		}
+
+		.nw-stars-base {
+			color: #e5e7eb;
+		}
+
+		.nw-stars-fill {
+			position: absolute;
+			left: 0;
+			top: 0;
+			overflow: hidden;
+			white-space: nowrap;
+			color: #f59e0b;
+		}
+
+		.nw-score {
+			font-family: 'Fira Code', 'Consolas', monospace;
+			font-size: 10.5px;
+			font-weight: 700;
+			color: #b45309;
+		}
+
+		.nw-tpl-desc {
+			display: block;
+			margin: 4px 0 0;
+			font-size: 11.5px;
+			line-height: 1.5;
+			color: #667085;
+		}
+
+		.nw-tags {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 5px;
+			margin-top: 7px;
+		}
+
+		.nw-tag {
+			padding: 1px 6px;
+			border-radius: 5px;
+			background: #f1f5f9;
+			color: #667085;
+			font-size: 9.5px;
+			font-weight: 700;
+			letter-spacing: .2px;
+		}
+
+		.nw-go {
+			position: absolute;
+			right: 11px;
+			top: 50%;
+			width: 18px;
+			height: 18px;
+			color: #98a2b3;
+			transform: translateY(-50%);
+			transition: .18s cubic-bezier(.22, 1, .36, 1);
+		}
+
+		.nw-go svg {
+			width: 18px;
+			height: 18px;
+			fill: none;
+			stroke: currentColor;
+			stroke-width: 2;
+			stroke-linecap: round;
+			stroke-linejoin: round;
+		}
+
+		.nw-tpl:hover .nw-go {
+			color: #c2410c;
+			transform: translateY(-50%) translateX(2px);
+		}
+
+		/* 骨架屏（加载态），避免结果区一片空白导致高度突然跳变 */
+		.nw-skel {
+			display: grid;
+			gap: 8px;
+		}
+
+		.nw-skel-card {
+			display: grid;
+			gap: 8px;
+			padding: 12px;
+			border: 1px solid #eef2f6;
+			border-radius: 12px;
+			background: #fff;
+		}
+
+		.nw-sk {
+			position: relative;
+			height: 9px;
+			border-radius: 99px;
+			overflow: hidden;
+			background: rgba(16, 24, 40, .07);
+		}
+
+		.nw-sk::after {
+			content: '';
+			position: absolute;
+			inset: 0;
+			transform: translateX(-100%);
+			background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .42), transparent);
+			animation: nwSkShine 1.3s infinite;
+		}
+
+		@keyframes nwSkShine {
+			to {
+				transform: translateX(100%);
+			}
+		}
+
+		.nw-sk-32 {
+			width: 32%;
+		}
+
+		.nw-sk-48 {
+			width: 48%;
+		}
+
+		.nw-sk-62 {
+			width: 62%;
+		}
+
+		.nw-sk-78 {
+			width: 78%;
+		}
+
+		.nw-sk-90 {
+			width: 90%;
+		}
+
+		/* 空 / 错状态：居中图标 + 说明 + 两个可执行的出口 */
+		.nw-empty {
+			display: grid;
+			justify-items: center;
+			gap: 8px;
+			padding: 22px 16px;
+			text-align: center;
+		}
+
+		.nw-empty-ic {
+			width: 46px;
+			height: 46px;
+			border-radius: 14px;
+			display: grid;
+			place-items: center;
+			background: #fff7ed;
+			border: 1px solid #fed7aa;
+			color: #c2410c;
+		}
+
+		.nw-empty-ic.is-err {
+			background: #fef2f2;
+			border-color: #fecaca;
+			color: #b91c1c;
+		}
+
+		.nw-empty-ic svg {
+			width: 22px;
+			height: 22px;
+			fill: none;
+			stroke: currentColor;
+			stroke-width: 1.8;
+			stroke-linecap: round;
+			stroke-linejoin: round;
+		}
+
+		.nw-empty h5 {
+			margin: 2px 0 0;
+			font-size: 13px;
+			font-weight: 800;
+			line-height: 1.4;
+			color: #0f172a;
+		}
+
+		.nw-empty p {
+			margin: 0;
+			max-width: 300px;
+			font-size: 11.5px;
+			line-height: 1.65;
+			color: #667085;
+		}
+
+		.nw-empty-actions {
+			display: flex;
+			flex-wrap: wrap;
+			justify-content: center;
+			gap: 8px;
+			margin-top: 4px;
+		}
+
+		/* ---------- 切换确认框 ---------- */
+		.nw-confirm {
+			position: relative;
+			width: 100%;
+			max-width: 400px;
+			padding: 22px 22px 16px;
+			background: #fff;
+			border: 1px solid #e5e7eb;
+			border-radius: 18px;
+			box-shadow: 0 22px 56px rgba(16, 24, 40, .16);
+			color: #1f2937;
+			text-align: center;
+			animation: nwPop .24s cubic-bezier(.22, 1, .36, 1) both;
+		}
+
+		.nw-cf-ic {
+			width: 44px;
+			height: 44px;
+			margin: 0 auto 12px;
+			border-radius: 13px;
+			display: grid;
+			place-items: center;
+			background: #fff7ed;
+			border: 1px solid #fed7aa;
+			color: #c2410c;
+		}
+
+		.nw-cf-ic svg {
+			width: 22px;
+			height: 22px;
+			fill: none;
+			stroke: currentColor;
+			stroke-width: 1.9;
+			stroke-linecap: round;
+			stroke-linejoin: round;
+		}
+
+		.nw-cf-title {
+			margin: 0;
+			font-size: 15.5px;
+			font-weight: 800;
+			line-height: 1.4;
+			letter-spacing: .2px;
+			color: #0f172a;
+		}
+
+		.nw-cf-desc {
+			margin: 6px 0 14px;
+			font-size: 12px;
+			line-height: 1.65;
+			color: #667085;
+		}
+
+		.nw-cf-target {
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			padding: 10px 12px;
+			border-radius: 12px;
+			background: #fff7ed;
+			border: 1px solid #fed7aa;
+			text-align: left;
+		}
+
+		.nw-cf-target .t-main {
+			min-width: 0;
+		}
+
+		.nw-cf-target .t-name {
+			font-size: 12.5px;
+			font-weight: 700;
+			color: #c2410c;
+			word-break: break-word;
+		}
+
+		.nw-cf-target .t-meta {
+			margin-top: 1px;
+			font-size: 10.5px;
+			color: #667085;
+		}
+
+		.nw-cf-target .t-id {
+			flex: 0 0 auto;
+			margin-left: auto;
+			font-family: 'Fira Code', 'Consolas', monospace;
+			font-size: 11px;
+			font-weight: 700;
+			color: #c2410c;
+			opacity: .7;
+		}
+
+		.nw-cf-warn {
+			display: flex;
+			align-items: flex-start;
+			gap: 6px;
+			margin: 10px 0 0;
+			font-size: 11px;
+			line-height: 1.6;
+			color: #98a2b3;
+			text-align: left;
+		}
+
+		.nw-cf-warn svg {
+			width: 12px;
+			height: 12px;
+			flex: 0 0 12px;
+			margin-top: 2px;
+			fill: none;
+			stroke: currentColor;
+			stroke-width: 2;
+			stroke-linecap: round;
+			stroke-linejoin: round;
+		}
+
+		.nw-cf-actions {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			gap: 9px;
+			margin-top: 16px;
+		}
+
+		.nw-cf-actions .nw-btn {
+			width: 100%;
+		}
+
+		@keyframes nwPop {
+			from {
+				opacity: 0;
+				transform: translateY(10px) scale(.98);
+			}
+
+			to {
+				opacity: 1;
+				transform: none;
+			}
+		}
+
+		/* 窄屏底部抽屉的上滑入场：只给 ≤640px 的 .nw-shell 用，桌面仍走 nwPop */
+		@keyframes nwSheet {
+			from {
+				opacity: .6;
+				transform: translateY(24px);
+			}
+
+			to {
+				opacity: 1;
+				transform: none;
+			}
+		}
+
+		/* 原生 radio / checkbox 保留在 DOM 里（id 与 name 都是外部依赖），只做视觉隐藏。
+		   用 clip 而不是 display:none，键盘仍可聚焦，焦点环由 :focus-within 画在 label 上 */
+		.nw-sr {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			margin: -1px;
+			padding: 0;
+			border: 0;
+			overflow: hidden;
+			clip: rect(0 0 0 0);
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+
+		/* ---------- 深色模式（与页面其它样式一样统一用 html.dark-mode 前缀） ---------- */
+		html.dark-mode .nw-shell,
+		html.dark-mode .nw-confirm {
+			background: rgba(39, 39, 39, .95);
+			border-color: #333;
+			color: #e5e5e5;
+		}
+
+		html.dark-mode .nw-hd-txt h3,
+		html.dark-mode .nw-q-head b,
+		html.dark-mode .nw-choice-txt b,
+		html.dark-mode .nw-res-title,
+		html.dark-mode .nw-tpl-name,
+		html.dark-mode .nw-empty h5,
+		html.dark-mode .nw-cf-title {
+			color: #f7f7f7;
+		}
+
+		html.dark-mode .nw-hd-txt p,
+		html.dark-mode .nw-choice-txt span,
+		html.dark-mode .nw-tpl-desc,
+		html.dark-mode .nw-empty p,
+		html.dark-mode .nw-res-sub,
+		html.dark-mode .nw-cf-desc,
+		html.dark-mode .nw-yn-row > p {
+			color: #a0a0a0;
+		}
+
+		html.dark-mode .nw-mark,
+		html.dark-mode .nw-cf-ic,
+		html.dark-mode .nw-empty-ic,
+		html.dark-mode .nw-q-num,
+		html.dark-mode .nw-res-title em {
+			background: rgba(246, 130, 31, .14);
+			border-color: rgba(246, 130, 31, .36);
+			color: #fdba74;
+		}
+
+		html.dark-mode .nw-prog,
+		html.dark-mode .nw-seg {
+			background: rgba(255, 255, 255, .06);
+			border-color: #333;
+		}
+
+		html.dark-mode .nw-foot {
+			background: rgba(39, 39, 39, .95);
+			border-top-color: #333;
+		}
+
+		html.dark-mode .nw-x:hover {
+			background: rgba(255, 255, 255, .08);
+			color: #e5e5e5;
+		}
+
+		html.dark-mode .nw-choice,
+		html.dark-mode .nw-tpl,
+		html.dark-mode .nw-skel-card,
+		html.dark-mode .nw-chip-back {
+			background: rgba(255, 255, 255, .05);
+			border-color: #3a3a3a;
+			color: #d1d5db;
+		}
+
+		html.dark-mode .nw-choice:hover,
+		html.dark-mode .nw-choice[aria-checked="true"],
+		html.dark-mode .nw-tpl:hover,
+		html.dark-mode .nw-chip-back:hover {
+			background: rgba(246, 130, 31, .16);
+			border-color: #f6821f;
+		}
+
+		html.dark-mode .nw-choice[aria-checked="true"] .nw-choice-txt b,
+		html.dark-mode .nw-chip-back:hover {
+			color: #fdba74;
+		}
+
+		html.dark-mode .nw-choice-ic,
+		html.dark-mode .nw-tag {
+			background: rgba(255, 255, 255, .08);
+			color: #a0a0a0;
+		}
+
+		html.dark-mode .nw-choice-check {
+			background: #272727;
+			border-color: #3a3a3a;
+		}
+
+		html.dark-mode .nw-choice[aria-checked="true"] .nw-choice-check {
+			background: #f6821f;
+			border-color: #f6821f;
+		}
+
+		html.dark-mode .nw-seg-btn:hover {
+			color: #e5e5e5;
+		}
+
+		html.dark-mode .nw-seg-btn[aria-pressed="true"] {
+			background: rgba(246, 130, 31, .22);
+			color: #fdba74;
+			box-shadow: inset 0 0 0 1px rgba(246, 130, 31, .36);
+		}
+
+		html.dark-mode .nw-note {
+			background: rgba(255, 255, 255, .04);
+			border-color: #2f2f2f;
+			color: #a0a0a0;
+		}
+
+		html.dark-mode .nw-status {
+			background: rgba(255, 255, 255, .04);
+			border-color: #333;
+			color: #d1d5db;
+		}
+
+		html.dark-mode .nw-status.is-loading {
+			background: rgba(246, 130, 31, .12);
+			border-color: rgba(246, 130, 31, .35);
+			color: #fdba74;
+		}
+
+		html.dark-mode .nw-status.is-ok {
+			background: rgba(16, 185, 129, .12);
+			border-color: rgba(16, 185, 129, .34);
+			color: #6ee7b7;
+		}
+
+		html.dark-mode .nw-status.is-empty {
+			background: rgba(245, 158, 11, .12);
+			border-color: rgba(245, 158, 11, .34);
+			color: #fcd34d;
+		}
+
+		html.dark-mode .nw-status.is-error {
+			background: rgba(239, 68, 68, .12);
+			border-color: rgba(239, 68, 68, .34);
+			color: #fca5a5;
+		}
+
+		html.dark-mode .nw-empty-ic.is-err {
+			background: rgba(239, 68, 68, .12);
+			border-color: rgba(239, 68, 68, .34);
+			color: #fca5a5;
+		}
+
+		html.dark-mode .nw-btn-primary:disabled {
+			background: rgba(255, 255, 255, .08);
+			color: #a0a0a0;
+		}
+
+		html.dark-mode .nw-btn-ghost {
+			background: rgba(255, 255, 255, .06);
+			color: #a0a0a0;
+		}
+
+		html.dark-mode .nw-btn-ghost:hover {
+			background: rgba(246, 130, 31, .18);
+			color: #fdba74;
+		}
+
+		html.dark-mode .nw-btn-text {
+			color: #a0a0a0;
+		}
+
+		html.dark-mode .nw-btn-text:hover {
+			background: rgba(246, 130, 31, .14);
+			color: #fdba74;
+		}
+
+		html.dark-mode .nw-stars-base {
+			color: #3f3f46;
+		}
+
+		html.dark-mode .nw-stars-fill,
+		html.dark-mode .nw-score {
+			color: #fbbf24;
+		}
+
+		html.dark-mode .nw-tpl-id,
+		html.dark-mode .nw-cf-warn {
+			color: #6f6f6f;
+		}
+
+		html.dark-mode .nw-q-hint {
+			color: #6f6f6f;
+		}
+
+		html.dark-mode .nw-q-hint.is-req {
+			color: #fdba74;
+		}
+
+		html.dark-mode .nw-sk {
+			background: rgba(255, 255, 255, .07);
+		}
+
+		html.dark-mode .nw-sk::after {
+			background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .09), transparent);
+		}
+
+		html.dark-mode .nw-cf-target {
+			background: rgba(246, 130, 31, .14);
+			border-color: rgba(246, 130, 31, .36);
+		}
+
+		html.dark-mode .nw-cf-target .t-name,
+		html.dark-mode .nw-cf-target .t-id {
+			color: #fdba74;
+		}
+
+		html.dark-mode .nw-cf-target .t-meta {
+			color: #a0a0a0;
+		}
+
+		html.dark-mode .nw-fab:focus-visible {
+			box-shadow: 0 0 0 3px #272727, 0 0 0 6px rgba(246, 130, 31, .55), 0 12px 28px rgba(246, 130, 31, .34);
+		}
+
+		/* ---------- 窄屏 ---------- */
+		@media (max-width: 640px) {
+			/* FAB 收成 44px 圆形：视觉 44，命中区靠 ::before 外扩到 52 */
+			.nw-fab {
+				right: 14px;
+				bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+				width: 44px;
+				height: 44px;
+				padding: 0;
+				gap: 0;
+				border-radius: 50%;
+				justify-content: center;
+			}
+
+			.nw-fab::before {
+				content: '';
+				position: absolute;
+				inset: -4px;
+				border-radius: 50%;
+			}
+
+			.nw-fab-orb {
+				width: 100%;
+				height: 100%;
+				flex: 1 1 auto;
+				border-radius: 50%;
+				background: transparent;
+				box-shadow: none;
+			}
+
+			.nw-fab-orb svg {
+				width: 20px;
+				height: 20px;
+			}
+
+			.nw-fab-txt,
+			.nw-fab-grip {
+				display: none;
+			}
+
+			/* 窄屏：向导弹窗改成贴底的底部抽屉。
+			   只作用于 #nodeConfigWizardModal（确认弹窗 #nodeConfigConfirmModal 继续居中），
+			   遮罩 padding 归 0 后顶部露出的 8% 仍是遮罩本身，点它照常关闭 */
+			#nodeConfigWizardModal {
+				padding: 0;
+				align-items: flex-end;
+			}
+
+			#nodeConfigConfirmModal {
+				padding: 12px;
+			}
+
+			.nw-shell {
+				max-width: 100%;
+				max-height: 92%;
+				border-bottom: 0;
+				border-radius: 20px 20px 0 0;
+				animation: nwSheet .3s cubic-bezier(.22, 1, .36, 1) both;
+			}
+
+			.nw-head {
+				padding: 16px 16px 12px;
+			}
+
+			.nw-body {
+				padding: 14px 16px 16px;
+			}
+
+			/* 抽屉贴底后要给 iPhone 手势条留位置，否则会压住主按钮 */
+			.nw-foot {
+				padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+			}
+
+			.nw-foot .nw-btn-primary {
+				flex: 1;
+			}
+
+			.nw-choices {
+				grid-template-columns: 1fr;
+			}
+
+			.nw-seg {
+				width: 100%;
+				max-width: none;
+			}
+
+			.nw-yn-row {
+				align-items: flex-start;
+			}
+
+			.nw-yn-row > p {
+				min-width: 100%;
+				margin-left: 0;
+			}
+
+			.nw-confirm {
+				padding: 20px 18px 14px;
+			}
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			.nw-fab,
+			.nw-fab-grip,
+			.nw-fab.is-snapping,
+			.nw-shell,
+			.nw-confirm,
+			.nw-prog i,
+			.nw-q.is-conditional,
+			.nw-btn,
+			.nw-choice,
+			.nw-choice-ic,
+			.nw-choice-check,
+			.nw-choice-check svg,
+			.nw-seg-btn,
+			.nw-x,
+			.nw-tpl,
+			.nw-tpl .nw-go,
+			.nw-chip-back {
+				transition-duration: .01ms !important;
+				animation-duration: .01ms !important;
+			}
+
+			/* 入场 / 弹窗 / 微光动效整体降级；加载转圈是状态指示，保留 */
+			.nw-fab.show,
+			.nw-shell,
+			.nw-confirm,
+			.nw-sk::after {
+				animation: none !important;
+			}
+		}
 	</style>
 
 </head>
@@ -14949,61 +16849,73 @@
 			</div>
 
 			<!-- Cloudflare Workers/Pages 使用统计模块 -->
-			<div class="module cf-usage-module collapsed" id="cfUsageModule">
-				<div class="module-title" onclick="toggleModule(this)">
+			<div class="module cf-usage-module collapsed" id="cfUsageModule" data-state="ok">
+				<div class="module-title" onclick="toggleModule(this); this.setAttribute('aria-expanded', this.parentElement.classList.contains('collapsed') ? 'false' : 'true');"
+					role="button" tabindex="0" aria-expanded="false"
+					onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleModule(this);this.setAttribute('aria-expanded', this.parentElement.classList.contains('collapsed') ? 'false' : 'true');}">
 					<span class="module-icon module-icon--usage" aria-hidden="true">
-						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.7 16.2A7.8 7.8 0 1 1 19.3 16.2" stroke-width="2.4"/><path d="M12 13.6 16 8.4" stroke-width="2.1"/><circle cx="12" cy="13.6" r="1.8" fill="currentColor" stroke="none"/></svg>
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.7 18.4A7.5 7.5 0 1 1 17.3 18.4" stroke-width="2.4"/><path d="M12 13.1 15.9 9.2" stroke-width="2.1"/><circle cx="12" cy="13.1" r="1.75" fill="currentColor" stroke="none"/></svg>
 					</span>
 					<span class="module-label">W/P 请求使用情况</span>
+					<!-- 折叠/展开恒在的摘要 -->
+					<span class="cf-head-meta">
+						<b class="cf-head-pct" id="cfHeadPct">0.00%</b>
+						<i class="cf-head-rule"></i>
+						<span class="cf-head-nums"><b id="cfHeadUsed">0</b> / <span id="cfHeadMax">100,000</span></span>
+						<i class="cf-head-rule"></i>
+						<span class="cf-head-left">剩余 <b id="cfHeadLeft">100,000</b></span>
+					</span>
 					<svg class="collapse-icon" viewBox="0 0 24 24">
 						<path d="M7 10l5 5 5-5z" />
 					</svg>
 				</div>
-				<!-- 进度条 -->
-				<div>
-					<div class="cf-progress-bar">
-						<!-- Workers 进度条 (绿色) -->
-						<div class="cf-bar-segment cf-bar-green" id="cfWorkerBar" title="Workers 请求"></div>
-						<!-- Pages 进度条 (蓝色) -->
-						<div class="cf-bar-segment cf-bar-blue" id="cfPagesBar" title="Pages 请求"></div>
-						<!-- 总体百分比文字 (中央) -->
-						<div class="cf-percentage-center" id="cfPercentageCenter">0%</div>
-					</div>
+				<!-- 仅折叠时显示的 5px 细条 -->
+				<div class="cf-strip" aria-hidden="true">
+					<i class="s-w" style="width: 0%"></i><i class="s-p" style="width: 0%"></i>
 				</div>
 				<div class="module-content">
-					<div class="cf-usage-wrapper">
-						<!-- 使用统计卡片 -->
-						<div class="cf-stats-card">
-							<div class="cf-stats-grid">
-								<div class="cf-stat-item">
-									<div class="cf-stat-label">Workers 请求</div>
-									<div class="cf-stat-value cf-value-green" id="cfWorkerCount">-</div>
-								</div>
-								<div class="cf-stat-item">
-									<div class="cf-stat-label">Pages 请求</div>
-									<div class="cf-stat-value cf-value-blue" id="cfPagesCount">-</div>
-								</div>
-								<div class="cf-stat-item">
-									<div class="cf-stat-label">日配额</div>
-									<div class="cf-stat-value cf-value-orange" id="cfDailyQuota">100,000</div>
-								</div>
-							</div>
+					<div class="cf-detail">
+						<!-- 读数行 -->
+						<div class="cf-hero-top">
+							<div class="cf-hero-label">今日请求用量<span class="cf-state" id="cfStateText">轻载</span></div>
+							<div class="cf-hero-fig"><b id="cfHeroTotal">0</b><span>/ <span id="cfHeroMax">100,000</span></span></div>
 						</div>
-
-						<!-- 信息提示 -->
-						<div class="cf-info-box">
-							<div class="cf-info-icon">ℹ️</div>
-							<div class="cf-info-text">
-								<strong>每日请求数重置清零：</strong><br><span id="countdown" class="cf-highlight"><span
-										class="countdown-text">距离重置还有</span> <span class="countdown-numbers"
-										id="countdownHours">00</span><span class="countdown-text">小时</span><span
-										class="countdown-numbers" id="countdownMinutes">00</span><span
-										class="countdown-text">分</span><span class="countdown-numbers"
-										id="countdownSeconds">00</span><span
-										class="countdown-text">秒</span></span>，<br>北京时间 (UTC+8) <strong
-									class="cf-highlight">8:00</strong>重置，<br>今日使用情况总计：<strong class="cf-highlight"
-									id="cfTotalDisplay">-</strong>。
-							</div>
+						<!-- 主进度条 -->
+						<div class="cf-meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"
+							aria-valuetext="暂无用量数据">
+							<div class="cf-seg cf-seg--w" style="width: 0%"></div>
+							<div class="cf-seg cf-seg--p" style="width: 0%"></div>
+						</div>
+						<!-- 明细账 -->
+						<div class="cf-lhead">
+							<span>项目</span><span>数量</span><span>占总量</span><span>占配额</span>
+						</div>
+						<ul class="cf-ledger">
+							<li>
+								<span class="k"><i style="background: var(--cf-green)"></i>Workers 请求 <small>边缘函数 / 代理</small></span>
+								<span class="v" id="cfWorkerCount">-</span>
+								<span class="s" id="cfWorkerShare">0%</span>
+								<span class="q" id="cfWorkerQuota">0%</span>
+							</li>
+							<li>
+								<span class="k"><i style="background: var(--cf-blue)"></i>Pages 请求 <small>静态站点 / 资源</small></span>
+								<span class="v" id="cfPagesCount">-</span>
+								<span class="s" id="cfPagesShare">0%</span>
+								<span class="q" id="cfPagesQuota">0%</span>
+							</li>
+							<li>
+								<span class="k"><i style="background: var(--cf-track); box-shadow: inset 0 0 0 1px var(--cf-line)"></i>剩余额度 <small>北京时间 8:00 重置</small></span>
+								<span class="v cf-left-value" id="cfLeftCount">-</span>
+								<span class="s">—</span>
+								<span class="q" id="cfLeftQuota">0%</span>
+							</li>
+						</ul>
+						<!-- 重置信息条 -->
+						<div class="cf-reset">
+							<span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></svg></span>
+							<span class="txt">距每日重置 <span class="cd" id="countdown"><span id="countdownHours">00</span>:<span id="countdownMinutes">00</span>:<span id="countdownSeconds">00</span></span><span class="cf-reset-extra"> · 北京时间 <b>08:00</b> 清零 · 日配额 <b id="cfDailyQuota">100,000</b></span></span>
+							<span class="spacer"></span>
+							<span class="stamp" id="cfUpdatedAt">更新于 --:--</span>
 						</div>
 					</div>
 				</div>
@@ -23107,6 +25019,195 @@
 		</div>
 	</div>
 
+	<!-- 节点配置向导：右下角浮动入口（节点配置数据拉取成功后显示；可拖动定位） -->
+	<button type="button" class="nw-fab" id="nodeConfigFab" aria-label="节点配置向导（可拖动）" aria-haspopup="dialog"
+		aria-expanded="false" title="节点配置向导（可拖动）">
+		<span class="nw-fab-orb" aria-hidden="true">
+			<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+				<circle cx="12" cy="12" r="8.6"></circle>
+				<path d="M12 7.9l2.7 8.1-2.7-1.9-2.7 1.9z" fill="currentColor" stroke="none"></path>
+			</svg>
+		</span>
+		<span class="nw-fab-txt">
+			<b>节点配置向导</b>
+			<i>按部署情况匹配模板</i>
+		</span>
+		<span class="nw-fab-grip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+	</button>
+
+	<!-- 节点配置向导弹窗：头部 / 进度条 / 正文（唯一滚动区）/ 底部操作栏 -->
+	<div class="modal-overlay" id="nodeConfigWizardModal" onclick="closeNodeConfigWizard(event)">
+		<div class="nw-shell" role="dialog" aria-modal="true" aria-labelledby="ncfgTitle"
+			onclick="event.stopPropagation()">
+			<header class="nw-head">
+				<span class="nw-mark" aria-hidden="true">
+					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+						<circle cx="12" cy="12" r="8.6"></circle>
+						<path d="M12 7.9l2.7 8.1-2.7-1.9-2.7 1.9z" fill="currentColor" stroke="none"></path>
+					</svg>
+				</span>
+				<div class="nw-hd-txt">
+					<h3 id="ncfgTitle">节点配置向导</h3>
+					<p id="ncfgSubtitle">回答几个问题，帮你从当前可用的模板里挑一个。</p>
+				</div>
+				<button type="button" class="nw-x" aria-label="关闭" onclick="closeNodeConfigWizard()">×</button>
+			</header>
+			<div class="nw-prog"><i id="ncfgProgress"></i></div>
+
+			<!-- 提问区 -->
+			<div class="nw-body" id="ncfgQuestionPanel">
+				<div class="nw-q">
+					<div class="nw-q-head">
+						<span class="nw-q-num">Q1</span>
+						<b>当前节点项目的部署方式</b>
+						<span class="nw-q-hint is-req">必选</span>
+					</div>
+					<div class="nw-choices">
+						<label class="nw-choice" id="ncfgOptionWorkers" aria-checked="false">
+							<input type="radio" class="nw-sr" name="ncfgDeploy" value="workers"
+								onchange="onNodeConfigWizardChange()">
+							<span class="nw-choice-ic" aria-hidden="true">
+								<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+									<path d="M13 2L4.5 13.5H11l-1 8.5 8.5-11.5H12l1-8.5z"></path>
+								</svg>
+							</span>
+							<span class="nw-choice-txt"><b>Workers</b><span>边缘函数，支持 gRPC</span></span>
+							<span class="nw-choice-check" aria-hidden="true">
+								<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+									<path d="M20 6L9 17l-5-5"></path>
+								</svg>
+							</span>
+						</label>
+						<label class="nw-choice" id="ncfgOptionPages" aria-checked="false">
+							<input type="radio" class="nw-sr" name="ncfgDeploy" value="pages"
+								onchange="onNodeConfigWizardChange()">
+							<span class="nw-choice-ic" aria-hidden="true">
+								<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+									<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"></rect>
+									<path d="M3.5 9h17M8 13h5"></path>
+								</svg>
+							</span>
+							<span class="nw-choice-txt"><b>Pages</b><span>静态站点 + Functions</span></span>
+							<span class="nw-choice-check" aria-hidden="true">
+								<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+									<path d="M20 6L9 17l-5-5"></path>
+								</svg>
+							</span>
+						</label>
+					</div>
+				</div>
+
+				<div class="nw-q">
+					<div class="nw-q-head">
+						<span class="nw-q-num">Q2</span>
+						<b>是否绑定了自定义域？</b>
+						<span class="nw-q-hint">决定 TLS 方案</span>
+					</div>
+					<div class="nw-yn-row">
+						<p>自定义域会解锁 h2 / h3 与 gRPC 相关模板。</p>
+						<div class="nw-seg" role="group" aria-label="是否绑定自定义域" data-seg="domain">
+							<button type="button" class="nw-seg-btn" data-val="0" aria-pressed="true"
+								onclick="setNodeConfigBooleanAnswer('domain', 0)">否</button>
+							<button type="button" class="nw-seg-btn" data-val="1" aria-pressed="false"
+								onclick="setNodeConfigBooleanAnswer('domain', 1)">是</button>
+						</div>
+						<input type="checkbox" class="nw-sr" id="ncfgCustomDomain" onchange="onNodeConfigWizardChange()">
+					</div>
+				</div>
+
+				<div class="nw-q is-conditional" id="ncfgGrpcQuestion">
+					<div>
+						<div class="nw-q-head" style="margin-bottom: 10px;">
+							<span class="nw-q-num">Q3</span>
+							<b>自定义域是否开启了 gRPC？</b>
+							<span class="nw-q-hint">条件题</span>
+						</div>
+						<div class="nw-yn-row">
+							<p>Cloudflare 对应域名 → 网络 (Network) → gRPC。</p>
+							<div class="nw-seg" role="group" aria-label="是否开启 gRPC" data-seg="grpc">
+								<button type="button" class="nw-seg-btn" data-val="0" aria-pressed="true"
+									onclick="setNodeConfigBooleanAnswer('grpc', 0)">否</button>
+								<button type="button" class="nw-seg-btn" data-val="1" aria-pressed="false"
+									onclick="setNodeConfigBooleanAnswer('grpc', 1)">是</button>
+							</div>
+							<input type="checkbox" class="nw-sr" id="ncfgGrpc" onchange="onNodeConfigWizardChange()">
+						</div>
+					</div>
+				</div>
+
+				<div class="nw-note">
+					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true">
+						<circle cx="12" cy="12" r="9"></circle>
+						<path d="M12 11v5M12 8h.01"></path>
+					</svg>
+					答案只用于筛选模板，不会改动当前配置；点模板后才进入一次确认。
+				</div>
+			</div>
+
+			<!-- 结果区 -->
+			<div class="nw-body" id="ncfgResultPanel" style="display: none;">
+				<div class="nw-res-head">
+					<div>
+						<h4 class="nw-res-title"><span id="ncfgResultTitle">适配的节点配置模板</span><em
+								id="ncfgResultCount"></em></h4>
+						<p class="nw-res-sub">已按推荐指数从高到低排列</p>
+					</div>
+					<button type="button" class="nw-chip-back" onclick="backToNodeConfigQuestions()">
+						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+							<path d="M15 6l-6 6 6 6"></path>
+						</svg>
+						返回修改
+					</button>
+				</div>
+				<div class="nw-status" id="ncfgStatus"></div>
+				<div class="nw-list" id="ncfgTemplateList"></div>
+			</div>
+
+			<!-- 底部操作栏：只在提问态出现；结果态只保留右上角「返回修改」 -->
+			<footer class="nw-foot" id="ncfgFoot">
+				<button type="button" class="nw-btn nw-btn-text" onclick="closeNodeConfigWizard()">取消</button>
+				<div class="nw-grow"></div>
+				<button type="button" class="nw-btn nw-btn-primary" id="ncfgSubmitBtn" onclick="submitNodeConfigWizard()"
+					disabled>匹配节点配置模板</button>
+			</footer>
+		</div>
+	</div>
+
+	<!-- 节点配置切换确认弹窗 -->
+	<div class="modal-overlay" id="nodeConfigConfirmModal" onclick="closeNodeConfigConfirm(event)">
+		<div class="nw-confirm" role="dialog" aria-modal="true" aria-labelledby="ncfgConfirmTitle"
+			onclick="event.stopPropagation()">
+			<span class="nw-cf-ic" aria-hidden="true">
+				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+					<path d="M12 3l7 4v5c0 4.4-2.9 7.8-7 9-4.1-1.2-7-4.6-7-9V7z"></path>
+					<path d="M9.4 11.8l1.9 1.9 3.5-3.7"></path>
+				</svg>
+			</span>
+			<h3 class="nw-cf-title" id="ncfgConfirmTitle">切换节点配置</h3>
+			<p class="nw-cf-desc" id="ncfgConfirmText">当前节点配置会被替换为下面这个模板。</p>
+			<div class="nw-cf-target">
+				<div class="t-main">
+					<div class="t-name" id="ncfgConfirmName">—</div>
+					<div class="t-meta" id="ncfgConfirmMeta">—</div>
+				</div>
+				<span class="t-id" id="ncfgConfirmId">#</span>
+			</div>
+			<p class="nw-cf-warn">
+				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true">
+					<circle cx="12" cy="12" r="9"></circle>
+					<path d="M12 11v5M12 8h.01"></path>
+				</svg>
+				切换后需更新订阅才会生效；当前表单会在提交成功后自动同步。
+			</p>
+			<div class="nw-cf-actions">
+				<button type="button" class="nw-btn nw-btn-ghost" id="ncfgConfirmCancelBtn"
+					onclick="closeNodeConfigConfirm()">取消</button>
+				<button type="button" class="nw-btn nw-btn-primary" id="ncfgConfirmBtn"
+					onclick="confirmNodeConfigSwitch()">确认切换</button>
+			</div>
+		</div>
+	</div>
+
 	<script data-cfasync="false">
 		let currentConfig = {};
 		let originalConfig = {};
@@ -23906,6 +26007,10 @@
 			alpnFeatureEnabled = versionNumber >= ALPN_FEATURE_MIN_VERSION;
 			xmuxFeatureEnabled = versionNumber >= XMUX_FEATURE_MIN_VERSION;
 			tgWebProxyFeatureEnabled = versionNumber >= TG_WEB_PROXY_MIN_VERSION;
+			// 节点配置向导要等版本号才敢判断模板可见性；放在这里而不是函数末尾：
+			// 本函数后面还有两处 early return（proxyMode 缺失、已存协议不被支持），放末尾会漏掉，
+			// 而标记本身是幂等的，不依赖后面的 UI 刷新
+			markNodeConfigVersionReady();
 			updateChainProxyButtonVisibility();
 			// 版本号是异步拿到的，sstp 胶囊要等这里才知道能不能显示，所以再渲染一次
 			renderChainLibProtocols();
@@ -25226,6 +27331,8 @@
 				document.title = `${currentConfig.优选订阅生成?.SUBNAME || 'edgetunnel'} 设置页面 - 管理后台`;
 			} catch (error) {
 				updateVersionBadge('');
+				// 配置都拿不到时版本号也没了，放行等待者（此时按"不支持"处理，向导会说明原因）
+				markNodeConfigVersionReady();
 				showToast('加载配置失败: ' + error.message, 'error');
 			}
 		}
@@ -25453,38 +27560,54 @@
 
 		// CF 使用情况显示函数
 		function updateCFUsageDisplay(cfUsage) {
-			const workers = cfUsage.workers || 0;
-			const pages = cfUsage.pages || 0;
-			const total = cfUsage.total || 0;
-			const dailyQuota = cfUsage.max || 100000;
+			const workers = Number(cfUsage.workers) || 0;
+			const pages = Number(cfUsage.pages) || 0;
+			const max = Number(cfUsage.max) || 100000;
+			const total = Number(cfUsage.total) || (workers + pages);
+			const left = Math.max(max - total, 0);
+			const pct = max > 0 ? (total / max) * 100 : 0;
+			const wPct = max > 0 ? (workers / max) * 100 : 0;
+			const pPct = max > 0 ? (pages / max) * 100 : 0;
+			const state = pct >= 90 ? 'danger' : pct >= 70 ? 'warn' : 'ok';
+			const fmt = n => Number(n).toLocaleString('en-US');
 
-			// 更新显示数值
-			document.getElementById('cfWorkerCount').textContent = workers.toLocaleString();
-			document.getElementById('cfPagesCount').textContent = pages.toLocaleString();
-			document.getElementById('cfDailyQuota').textContent = dailyQuota.toLocaleString();
-			document.getElementById('cfTotalDisplay').textContent = total.toLocaleString();
+			const module = document.getElementById('cfUsageModule');
+			if (!module) return;
+			module.dataset.state = state;
 
-			// 计算百分比
-			const percentage = ((total / dailyQuota) * 100).toFixed(2);
+			const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+			setText('cfHeadPct', pct.toFixed(2) + '%');
+			setText('cfHeadUsed', fmt(total));
+			setText('cfHeadMax', fmt(max));
+			setText('cfHeadLeft', fmt(left));
+			setText('cfHeroTotal', fmt(total));
+			setText('cfHeroMax', fmt(max));
+			setText('cfWorkerCount', fmt(workers));
+			setText('cfPagesCount', fmt(pages));
+			setText('cfLeftCount', fmt(left));
+			setText('cfDailyQuota', fmt(max));
+			setText('cfWorkerShare', (total > 0 ? (workers / total) * 100 : 0).toFixed(1) + '%');
+			setText('cfPagesShare', (total > 0 ? (pages / total) * 100 : 0).toFixed(1) + '%');
+			setText('cfWorkerQuota', wPct.toFixed(2) + '%');
+			setText('cfPagesQuota', pPct.toFixed(2) + '%');
+			setText('cfLeftQuota', Math.max(0, 100 - pct).toFixed(2) + '%');
+			setText('cfStateText', state === 'danger' ? '逼近上限' : state === 'warn' ? '紧张' : '轻载');
 
-			// 计算比例并设置进度条宽度
-			const workersRatio = (workers / dailyQuota) * 100;
-			const pagesRatio = (pages / dailyQuota) * 100;
+			const quotaEl = document.querySelector('#cfUsageModule .cf-ledger .cf-left-value');
+			if (quotaEl && state === 'danger') quotaEl.classList.add('is-danger'); else if (quotaEl) quotaEl.classList.remove('is-danger');
 
-			// Workers 进度条：从左边开始
-			const workerBarEl = document.getElementById('cfWorkerBar');
-			workerBarEl.style.width = Math.min(workersRatio, 100) + '%';
-			workerBarEl.textContent = '';
+			const setW = (sel, v) => { const el = document.querySelector(sel); if (el) el.style.width = v + '%'; };
+			setW('#cfUsageModule .cf-strip .s-w', wPct);
+			setW('#cfUsageModule .cf-strip .s-p', pPct);
+			setW('#cfUsageModule .cf-meter .cf-seg--w', wPct);
+			setW('#cfUsageModule .cf-meter .cf-seg--p', pPct);
 
-			// Pages 进度条：紧跟在 Workers 进度条后面
-			const pagesBarEl = document.getElementById('cfPagesBar');
-			pagesBarEl.style.width = Math.min(pagesRatio, 100 - workersRatio) + '%';
-			pagesBarEl.style.left = Math.min(workersRatio, 100) + '%';
-			pagesBarEl.textContent = '';
-
-			// 总体百分比文字 (中央)
-			const percentageCenterEl = document.getElementById('cfPercentageCenter');
-			percentageCenterEl.textContent = `请求使用进度: ${total.toLocaleString()} (${percentage}%)`;
+			const meter = document.querySelector('#cfUsageModule .cf-meter');
+			if (meter) {
+				meter.setAttribute('aria-valuenow', Math.min(100, pct).toFixed(2));
+				meter.setAttribute('aria-valuetext', `已用 ${fmt(total)} / ${fmt(max)} 次，占配额 ${pct.toFixed(2)}%`);
+			}
+			setText('cfUpdatedAt', '更新于 ' + new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false }));
 		}
 
 		async function loadCustomIPs() {
@@ -29422,6 +31545,12 @@
 						content.style.height = '0px';
 						content.style.overflow = 'hidden';
 					}
+				}
+
+				// 同步折叠按钮的 aria-expanded（只作用于显式声明了该属性的标题行）
+				const ariaTitle = module.querySelector('.module-title[aria-expanded]');
+				if (ariaTitle) {
+					ariaTitle.setAttribute('aria-expanded', module.classList.contains('collapsed') ? 'false' : 'true');
 				}
 			});
 		}
@@ -37586,6 +39715,1307 @@
 
 			// 显示确认提示
 			showToast('🎉 24小时内不会再提示', 'info');
+		}
+
+		// ==================== 节点配置向导 ====================
+		// 数据源与后台其它 RAW 资源保持一致：原始链接 + 全部镜像并发抢占，谁先成功用谁
+		const NODE_CONFIG_WIZARD_URL = 'https://raw.githubusercontent.com/cmliu/cmliu/main/json/edt-node-config.json';
+		const NODE_CONFIG_RETRY_DELAYS = [2000, 6000];   // 首次失败后的两次静默重试，都失败才提示
+		const NODE_CONFIG_STORE_KEY = '节点配置模板';
+		const NODE_CONFIG_VERSION_WAIT_TIMEOUT = 8000;   // 等版本号的上限，超时后按"当前已知版本"判定，避免一直转圈
+
+		// 右下角浮动入口的拖拽手势参数
+		// 手势模型：鼠标按下即进入拖拽（不需要等待）；触摸/笔长按 250ms 才进入拖拽；
+		// 位移超过 CLICK_MOVE_PX 才算"真的移动过"，否则松手仍按一次普通点击处理（打开向导）
+		const NODE_CONFIG_FAB_LONG_PRESS_MS = 250;                        // 触摸/笔长按多久进入拖拽态（鼠标不走长按）
+		const NODE_CONFIG_FAB_MOVE_CANCEL_PX = 8;                         // 长按未成立前位移超过该值视为滚动，取消长按
+		const NODE_CONFIG_FAB_CLICK_MOVE_PX = 4;                          // 拖拽位移超过该值才算真的移动过，否则仍算点击
+		const NODE_CONFIG_FAB_MARGIN = 8;                                 // 拖拽时距视口边缘的留白（桌面）
+		const NODE_CONFIG_FAB_SAFE_MARGIN_MOBILE = 12;                    // 窄屏的安全边距（手势区更好避让）
+		const NODE_CONFIG_FAB_SNAP_MS = 240;                              // 越界自愈滑回默认位的时长
+		const NODE_CONFIG_FAB_STORAGE_KEY = 'nodeConfigFabPosition';      // 位置持久化 key
+
+		// 模板 config 里用到的字段 → 该功能的最低版本（与面板功能开关共用同一份常量，避免两处漂移）
+		// 只收录当前面板真正做了版本门控的字段：
+		// - ALPN：只有非空字符串才算"用到"（空串表示不指定 ALPN，老版本也能用）
+		// - 连接复用（XHTTP xmux）：只有 启用===true 或带了 xmux 参数才算"用到"，启用:false 的空壳不算
+		// ECH / SS / Fingerprint / 协议类型 / 传输协议 / 跳过证书验证 在当前面板没有版本门控，不要加进来
+		const NODE_CONFIG_FEATURE_GATES = [
+			{
+				field: 'ALPN',
+				label: 'ALPN 自定义',
+				minVersion: ALPN_FEATURE_MIN_VERSION,
+				isUsed: function (config) {
+					return !!config && typeof config.ALPN === 'string' && config.ALPN.trim() !== '';
+				},
+				isEnabled: function () { return alpnFeatureEnabled; }
+			},
+			{
+				field: '连接复用',
+				label: '连接复用（XHTTP xmux）',
+				minVersion: XMUX_FEATURE_MIN_VERSION,
+				isUsed: function (config) {
+					const reuse = config && config['连接复用'];
+					if (!reuse || typeof reuse !== 'object') return false;
+					return reuse['启用'] === true || (!!reuse.xmux && typeof reuse.xmux === 'object');
+				},
+				isEnabled: function () { return xmuxFeatureEnabled; }
+			}
+		];
+
+		// 版本号是异步拿到的：先用一个 Promise 占位，等 setHttpsProxyFeatureAvailability 跑过一次再放行，
+		// 否则版本号还没到手时所有依赖新功能的模板都会被误判成"当前版本不支持"
+		let nodeConfigVersionReadyResolve = null;
+		let nodeConfigVersionReadyDone = false;
+		const nodeConfigVersionReady = new Promise(function (resolve) {
+			nodeConfigVersionReadyResolve = resolve;
+		});
+
+		// 幂等：成功 / UUID 为空 / 重试 3 次失败 / 配置加载失败 多条路径都会调用
+		function markNodeConfigVersionReady() {
+			if (nodeConfigVersionReadyDone) return;
+			nodeConfigVersionReadyDone = true;
+			if (nodeConfigVersionReadyResolve) nodeConfigVersionReadyResolve();
+		}
+
+		// 用 Promise.race 加 setTimeout 兜底：版本号接口卡住时不能让向导一直转圈
+		function waitNodeConfigVersionReady(timeoutMs) {
+			const waitMs = (typeof timeoutMs === 'number' && timeoutMs > 0) ? timeoutMs : NODE_CONFIG_VERSION_WAIT_TIMEOUT;
+			return Promise.race([
+				nodeConfigVersionReady,
+				new Promise(function (resolve) {
+					window.setTimeout(function () {
+						if (!nodeConfigVersionReadyDone) {
+							console.warn('[节点配置向导] 等待版本号超时(' + waitMs + 'ms)，按当前已知版本判定模板可见性');
+						}
+						resolve();
+					}, waitMs);
+				})
+			]);
+		}
+
+		let nodeConfigData = null;
+		let nodeConfigLoadPromise = null;
+		let nodeConfigAnswers = { deploy: '', customDomain: false, grpc: false };
+		let nodeConfigPendingTemplateId = null;
+		let nodeConfigSwitching = false;
+
+		// 页面加载完成后开始拉取；只有拿到合法数据才挂出右下角入口
+		function startNodeConfigLoad(attempt) {
+			loadNodeConfigData().then(function (ok) {
+				if (ok) {
+					showNodeConfigFab();
+					return;
+				}
+				const delay = NODE_CONFIG_RETRY_DELAYS[attempt];
+				if (delay === undefined) {
+					showToast('❌ 节点配置数据加载失败，节点配置向导暂不可用', 'error');
+					return;
+				}
+				window.setTimeout(function () { startNodeConfigLoad(attempt + 1); }, delay);
+			});
+		}
+
+		// 单次拉取并解析；并发调用共享同一个 Promise，避免重复请求
+		function loadNodeConfigData() {
+			if (nodeConfigData) return Promise.resolve(true);
+			if (nodeConfigLoadPromise) return nodeConfigLoadPromise;
+
+			nodeConfigLoadPromise = (async function () {
+				try {
+					const text = await fetchWithAutoMirror(NODE_CONFIG_WIZARD_URL + '?_t=' + Date.now(), '节点配置数据');
+					const parsed = JSON.parse(text);
+					if (!parsed || !Array.isArray(parsed['节点配置模板'])) {
+						throw new Error('节点配置数据格式不正确');
+					}
+					nodeConfigData = parsed;
+					return true;
+				} catch (error) {
+					console.error('[节点配置向导] 数据加载失败:', error);
+					return false;
+				} finally {
+					nodeConfigLoadPromise = null;
+				}
+			})();
+
+			return nodeConfigLoadPromise;
+		}
+
+		// ---------- 右下角浮动入口：拖拽定位 ----------
+		let nodeConfigFabBound = false;              // 事件只绑一次
+		let nodeConfigFabPointerId = null;           // 当前跟踪的 pointerId，null 表示没有进行中的手势
+		let nodeConfigFabLongPressTimer = null;      // 触摸/笔的长按计时器
+		let nodeConfigFabLongPressFired = false;     // 触摸/笔长按是否已成立（成立后松手一律吞掉 click）
+		let nodeConfigFabDragging = false;           // 手势是否已进入拖拽（鼠标按下即 true，触摸要等长按成立）
+		let nodeConfigFabMoved = false;              // 位移是否已超过 CLICK_MOVE_PX（真的移动过）
+		let nodeConfigFabSuppressClick = false;      // 真的移动过 / 长按成立 → 吞掉随后的那次 click
+		let nodeConfigFabOffsetX = 0;                // 指针相对按钮「布局左上角」的偏移
+		let nodeConfigFabOffsetY = 0;
+		let nodeConfigFabBaseLeft = 0;               // 手势开始时的布局位置（offsetLeft/offsetTop，不含 transform）
+		let nodeConfigFabBaseTop = 0;
+		let nodeConfigFabStartX = 0;                 // 按下时的指针位置，用于判断是否滚动 / 是否真的移动过
+		let nodeConfigFabStartY = 0;
+		let nodeConfigFabResizeTimer = null;         // resize 防抖
+		let nodeConfigFabSnapTimer = null;           // 越界自愈的滑回动画计时器
+		let nodeConfigFabClampWarned = false;        // 越界自愈只告警一次，避免刷控制台
+
+		// offsetWidth/Height 不受 transform 影响，比 getBoundingClientRect 更适合算边界
+		function getNodeConfigFabSize(fab) {
+			if (!fab) return { width: 0, height: 0 };
+			const width = fab.offsetWidth || 0;
+			const height = fab.offsetHeight || 0;
+			return { width: width, height: height };
+		}
+
+		// 视口尺寸：宽度用布局视口 clientWidth，高度优先 visualViewport.height
+		//（iOS / Android 地址栏收起、软键盘弹出时 innerHeight 会滞后，直接拿来算边界会算错）
+		function getNodeConfigFabViewport() {
+			const docEl = document.documentElement;
+			const layoutWidth = Math.max(1, Math.round((docEl && docEl.clientWidth) || window.innerWidth || 1));
+			const layoutHeight = Math.max(1, Math.round((docEl && docEl.clientHeight) || window.innerHeight || 1));
+			const viewport = window.visualViewport;
+			const visualHeight = (viewport && Number.isFinite(viewport.height) && viewport.height > 0)
+				? viewport.height
+				: layoutHeight;
+			return {
+				width: layoutWidth,
+				height: Math.max(1, Math.round(Math.min(layoutHeight, visualHeight)))
+			};
+		}
+
+		// 安全边距：桌面 8，窄屏 12（移动端更容易贴边被手势区吃掉）
+		function getNodeConfigFabSafeMargin() {
+			return window.innerWidth <= 640 ? NODE_CONFIG_FAB_SAFE_MARGIN_MOBILE : NODE_CONFIG_FAB_MARGIN;
+		}
+
+		// 合法区间：左上不小于安全边距，右下不超过 视口 - 自身尺寸 - 安全边距
+		function getNodeConfigFabBounds(viewport, size, margin) {
+			return {
+				minLeft: margin,
+				minTop: margin,
+				maxLeft: Math.max(margin, viewport.width - size.width - margin),
+				maxTop: Math.max(margin, viewport.height - size.height - margin)
+			};
+		}
+
+		// FAB 与可视区的交集面积 / 自身面积：小于 0.5 说明已经"跑丢"，需要自愈
+		function getNodeConfigFabVisibleRatio(fab, viewport) {
+			const rect = fab.getBoundingClientRect();
+			const area = Math.max(1, rect.width * rect.height);
+			const overlapWidth = Math.max(0, Math.min(rect.right, viewport.width) - Math.max(rect.left, 0));
+			const overlapHeight = Math.max(0, Math.min(rect.bottom, viewport.height) - Math.max(rect.top, 0));
+			return overlapWidth * overlapHeight / area;
+		}
+
+		// 位置一律走 inline left/top，同时把 right/bottom 置为 auto，避免两套定位互相打架。
+		// 边界用 getNodeConfigFabViewport() 而不是 window.innerWidth/Height：移动端两者不等价
+		function setNodeConfigFabPosition(fab, left, top) {
+			if (!fab) return;
+			const size = getNodeConfigFabSize(fab);
+			const bounds = getNodeConfigFabBounds(getNodeConfigFabViewport(), size, getNodeConfigFabSafeMargin());
+			const safeLeft = Number.isFinite(left)
+				? Math.min(Math.max(left, bounds.minLeft), bounds.maxLeft)
+				: bounds.minLeft;
+			const safeTop = Number.isFinite(top)
+				? Math.min(Math.max(top, bounds.minTop), bounds.maxTop)
+				: bounds.minTop;
+			fab.style.right = 'auto';
+			fab.style.bottom = 'auto';
+			fab.style.left = safeLeft + 'px';
+			fab.style.top = safeTop + 'px';
+		}
+
+		// 存归一化比例而不是像素：换屏 / 改窗口大小后等比还原，不会掉到视口外
+		function saveNodeConfigFabPosition(fab) {
+			if (!fab) return;
+			const size = getNodeConfigFabSize(fab);
+			const viewport = getNodeConfigFabViewport();
+			const parsedLeft = parseFloat(fab.style.left);
+			const parsedTop = parseFloat(fab.style.top);
+			const left = Number.isFinite(parsedLeft) ? parsedLeft : NODE_CONFIG_FAB_MARGIN;
+			const top = Number.isFinite(parsedTop) ? parsedTop : NODE_CONFIG_FAB_MARGIN;
+			const spanX = Math.max(1, viewport.width - size.width);
+			const spanY = Math.max(1, viewport.height - size.height);
+			const payload = {
+				rx: Math.min(1, Math.max(0, left / spanX)),
+				ry: Math.min(1, Math.max(0, top / spanY))
+			};
+			try {
+				window.localStorage.setItem(NODE_CONFIG_FAB_STORAGE_KEY, JSON.stringify(payload));
+			} catch (error) {
+				// 隐私模式 / 存储被禁用会抛异常，位置存不下就当没存过
+				console.warn('[节点配置向导] 浮动入口位置保存失败（可能处于隐私模式）:', error);
+			}
+		}
+
+		// 读回比例；任何非法数据（非 JSON、非有限数、rx/ry 越界）都返回 null，让调用方用默认位置
+		function readNodeConfigFabPosition() {
+			let raw = null;
+			try {
+				raw = window.localStorage.getItem(NODE_CONFIG_FAB_STORAGE_KEY);
+			} catch (error) {
+				console.warn('[节点配置向导] 浮动入口位置读取失败（可能处于隐私模式）:', error);
+				return null;
+			}
+			if (!raw) return null;
+
+			let parsed = null;
+			try {
+				parsed = JSON.parse(raw);
+			} catch (error) {
+				console.warn('[节点配置向导] 浮动入口位置数据已损坏，忽略:', error);
+				return null;
+			}
+			if (!parsed || typeof parsed !== 'object') return null;
+
+			const rx = Number(parsed.rx);
+			const ry = Number(parsed.ry);
+			if (!Number.isFinite(rx) || !Number.isFinite(ry)) return null;
+			if (rx < 0 || rx > 1 || ry < 0 || ry > 1) return null;
+			return { rx: rx, ry: ry };
+		}
+
+		function applySavedNodeConfigFabPosition() {
+			const fab = document.getElementById('nodeConfigFab');
+			if (!fab) return;
+			const saved = readNodeConfigFabPosition();
+			if (!saved) return;
+			const size = getNodeConfigFabSize(fab);
+			const viewport = getNodeConfigFabViewport();
+			const left = saved.rx * Math.max(1, viewport.width - size.width);
+			const top = saved.ry * Math.max(1, viewport.height - size.height);
+			setNodeConfigFabPosition(fab, left, top);
+		}
+
+		function cancelNodeConfigFabLongPress() {
+			if (nodeConfigFabLongPressTimer !== null) {
+				window.clearTimeout(nodeConfigFabLongPressTimer);
+				nodeConfigFabLongPressTimer = null;
+			}
+		}
+
+		// 进入「可拖拽」手势：只记录抓取偏移 + 捕获指针。
+		// 这里刻意不写 inline left/top、不加 is-dragging、也不吞 click：
+		// - 纯单击时不能把 right/bottom 定位固化成 inline（否则 resize 后按钮不再跟着视口走，会跑出屏幕）
+		// - 是否算「真的拖过」由 pointermove 按位移判定，位置也在那一刻才固化
+		// 偏移用 offsetLeft/offsetTop（布局值）而不是 getBoundingClientRect（含 :hover 的 translateY(-3px)
+		// 与拖拽态 scale），否则每次点击/拖拽都会把视觉位移当成新位置累积下来
+		function startNodeConfigFabDrag(fab, clientX, clientY) {
+			if (!fab || nodeConfigFabDragging) return;
+
+			nodeConfigFabDragging = true;
+			nodeConfigFabBaseLeft = fab.offsetLeft;
+			nodeConfigFabBaseTop = fab.offsetTop;
+			nodeConfigFabOffsetX = clientX - nodeConfigFabBaseLeft;
+			nodeConfigFabOffsetY = clientY - nodeConfigFabBaseTop;
+
+			if (nodeConfigFabPointerId !== null) {
+				try {
+					fab.setPointerCapture(nodeConfigFabPointerId);
+				} catch (error) {
+					console.warn('[节点配置向导] 浮动入口指针捕获失败:', error);
+				}
+			}
+		}
+
+		function handleNodeConfigFabPointerMove(event) {
+			if (nodeConfigFabPointerId === null || event.pointerId !== nodeConfigFabPointerId) return;
+
+			const fab = document.getElementById('nodeConfigFab');
+			if (!fab) return;
+
+			const dx = event.clientX - nodeConfigFabStartX;
+			const dy = event.clientY - nodeConfigFabStartY;
+			const distance = Math.sqrt(dx * dx + dy * dy);
+
+			if (!nodeConfigFabDragging) {
+				if (!nodeConfigFabLongPressFired) {
+					// 触摸/笔：长按还没成立指针就滑走了 → 说明用户想滚页面，放弃长按，别抢滚动
+					if (distance > NODE_CONFIG_FAB_MOVE_CANCEL_PX) {
+						cancelNodeConfigFabLongPress();
+						nodeConfigFabPointerId = null;
+					}
+					return;
+				}
+				// 长按已成立但还没真的移动：等首次位移超过阈值再升级成拖拽（此刻才记录偏移、捕获指针）
+				if (distance <= NODE_CONFIG_FAB_CLICK_MOVE_PX) return;
+				startNodeConfigFabDrag(fab, nodeConfigFabStartX, nodeConfigFabStartY);
+			}
+
+			// 位移超过 4px 才算「真的移动过」：只有这时才固化 inline 定位、加放大态、吞 click、开始跟手
+			if (!nodeConfigFabMoved) {
+				if (distance <= NODE_CONFIG_FAB_CLICK_MOVE_PX) return;
+				nodeConfigFabMoved = true;
+				nodeConfigFabSuppressClick = true;
+				// 首次真正拖动的这一刻才把 right/bottom 定位固化成 inline left/top：
+				// 否则 right/bottom 会和拖拽坐标打架；纯点击不走到这里，CSS 定位保持原样
+				setNodeConfigFabPosition(fab, nodeConfigFabBaseLeft, nodeConfigFabBaseTop);
+				fab.classList.add('is-dragging');
+			}
+
+			event.preventDefault();
+			setNodeConfigFabPosition(fab, event.clientX - nodeConfigFabOffsetX, event.clientY - nodeConfigFabOffsetY);
+		}
+
+		function handleNodeConfigFabPointerEnd(event) {
+			if (nodeConfigFabPointerId === null && !nodeConfigFabDragging) return;
+			if (event && typeof event.pointerId === 'number' && nodeConfigFabPointerId !== null &&
+				event.pointerId !== nodeConfigFabPointerId) {
+				return;
+			}
+
+			cancelNodeConfigFabLongPress();
+
+			const fab = document.getElementById('nodeConfigFab');
+			const wasMoved = nodeConfigFabMoved;
+			const pointerId = nodeConfigFabPointerId;
+
+			nodeConfigFabDragging = false;
+			nodeConfigFabMoved = false;
+			nodeConfigFabLongPressFired = false;
+			nodeConfigFabPointerId = null;
+
+			if (fab) {
+				fab.classList.remove('is-dragging');
+				if (pointerId !== null) {
+					try {
+						if (fab.hasPointerCapture && fab.hasPointerCapture(pointerId)) {
+							fab.releasePointerCapture(pointerId);
+						}
+					} catch (error) {
+						console.warn('[节点配置向导] 浮动入口释放指针捕获失败:', error);
+					}
+				}
+			}
+
+			// 只有真的移动过才持久化：普通点击、触摸长按后原地松手都当作"什么都没发生"
+			// （长按未移动时 inline left/top 始终为空，本来也没有位置可存）
+			if (fab && wasMoved) saveNodeConfigFabPosition(fab);
+		}
+
+		// 越界自愈时给 FAB 临时挂上 .is-snapping，让 left/top 的变化走 240ms 过渡（不瞬移）
+		function startNodeConfigFabSnap(fab) {
+			if (!fab) return;
+			fab.classList.add('is-snapping');
+			if (nodeConfigFabSnapTimer !== null) window.clearTimeout(nodeConfigFabSnapTimer);
+			nodeConfigFabSnapTimer = window.setTimeout(function () {
+				nodeConfigFabSnapTimer = null;
+				fab.classList.remove('is-snapping');
+			}, NODE_CONFIG_FAB_SNAP_MS + 80);
+		}
+
+		// 把浮动入口钳回可视区。窗口缩放 / 转屏 / visualViewport 变化 / bfcache 恢复都统一走这里：
+		// 1) 记住过位置 → 按比例换算到新视口（换屏后等比落回原位）
+		// 2) 与可视区交集不足自身 50% → 240ms 滑回默认右下角，并 warn 一次（否则按钮永远消失，没人能排查）
+		// 3) 其余情况至少保证完整落在安全边距内
+		function clampFabToViewport() {
+			const fab = document.getElementById('nodeConfigFab');
+			if (!fab) return;
+			// display:none 时量不到尺寸，必须等 .show 之后；拖拽中不抢位置
+			if (!fab.classList.contains('show') || nodeConfigFabDragging) return;
+			const size = getNodeConfigFabSize(fab);
+			if (!size.width || !size.height) return;
+
+			const viewport = getNodeConfigFabViewport();
+			const margin = getNodeConfigFabSafeMargin();
+			const bounds = getNodeConfigFabBounds(viewport, size, margin);
+			// 还没被真正拖过 → 仍是 CSS 的 right/bottom 定位，跟着视口走，不要固化成 inline
+			const hasInlinePosition = !!(fab.style.left || fab.style.top);
+
+			let targetLeft = fab.offsetLeft;
+			let targetTop = fab.offsetTop;
+
+			if (hasInlinePosition) {
+				const saved = readNodeConfigFabPosition();
+				if (saved) {
+					targetLeft = saved.rx * Math.max(1, viewport.width - size.width);
+					targetTop = saved.ry * Math.max(1, viewport.height - size.height);
+				}
+			}
+
+			const selfHeal = getNodeConfigFabVisibleRatio(fab, viewport) < 0.5;
+			if (selfHeal) {
+				targetLeft = bounds.maxLeft;
+				targetTop = bounds.maxTop;
+			}
+
+			const nextLeft = Math.min(Math.max(targetLeft, bounds.minLeft), bounds.maxLeft);
+			const nextTop = Math.min(Math.max(targetTop, bounds.minTop), bounds.maxTop);
+
+			if (selfHeal) {
+				startNodeConfigFabSnap(fab);
+				setNodeConfigFabPosition(fab, nextLeft, nextTop);
+				saveNodeConfigFabPosition(fab);
+				if (!nodeConfigFabClampWarned) {
+					nodeConfigFabClampWarned = true;
+					console.warn('[节点配置向导] 浮动入口被视口变化挤出可视区，已自动收回右下角');
+				}
+				return;
+			}
+
+			// 用 CSS 定位且本来就落在安全区内的，保持 right/bottom，不要变成 inline
+			if (!hasInlinePosition &&
+				Math.abs(nextLeft - targetLeft) < 0.5 && Math.abs(nextTop - targetTop) < 0.5) {
+				return;
+			}
+
+			setNodeConfigFabPosition(fab, nextLeft, nextTop);
+		}
+
+		// 视口变化可能一秒内触发几十次，统一 120ms 防抖后再算
+		function scheduleNodeConfigFabClamp() {
+			if (nodeConfigFabResizeTimer !== null) window.clearTimeout(nodeConfigFabResizeTimer);
+			nodeConfigFabResizeTimer = window.setTimeout(function () {
+				nodeConfigFabResizeTimer = null;
+				clampFabToViewport();
+				syncNodeConfigBodyFade();
+			}, 120);
+		}
+
+		function bindNodeConfigFab() {
+			const fab = document.getElementById('nodeConfigFab');
+			if (!fab || nodeConfigFabBound) return;
+			nodeConfigFabBound = true;
+
+			fab.addEventListener('click', function (event) {
+				if (nodeConfigFabSuppressClick) {
+					nodeConfigFabSuppressClick = false;
+					event.preventDefault();
+					event.stopImmediatePropagation();
+					return;
+				}
+				openNodeConfigWizard();
+			});
+
+			// 长按不要弹系统右键菜单
+			fab.addEventListener('contextmenu', function (event) {
+				event.preventDefault();
+			});
+
+			fab.addEventListener('pointerdown', function (event) {
+				const isTouchLike = event.pointerType === 'touch' || event.pointerType === 'pen';
+				// 鼠标只认左键；中键 / 右键不参与拖拽
+				if (!isTouchLike && event.button !== 0) return;
+
+				nodeConfigFabPointerId = event.pointerId;
+				nodeConfigFabStartX = event.clientX;
+				nodeConfigFabStartY = event.clientY;
+				// 每次新交互都重置，防止上一次 pointercancel 把标志留成 true
+				nodeConfigFabSuppressClick = false;
+				nodeConfigFabMoved = false;
+				nodeConfigFabLongPressFired = false;
+				cancelNodeConfigFabLongPress();
+
+				// 鼠标：按下即进入拖拽，不需要等待（用户是「拖窗口」的直觉，不是长按）
+				if (!isTouchLike) {
+					fab.classList.remove('is-dragging');
+					startNodeConfigFabDrag(fab, event.clientX, event.clientY);
+					return;
+				}
+
+				// 触摸 / 笔：保留长按进入拖拽，阈值 250ms；长按未成立前位移 > 8px 视为滚动
+				nodeConfigFabLongPressTimer = window.setTimeout(function () {
+					nodeConfigFabLongPressTimer = null;
+					nodeConfigFabLongPressFired = true;
+					// 长按成立只做"解锁"：不固化位置、不加 is-dragging（等首次真实移动再做），
+					// 但立刻吞掉随后的 click —— 长按后原地松手不该打开向导
+					nodeConfigFabSuppressClick = true;
+				}, NODE_CONFIG_FAB_LONG_PRESS_MS);
+			});
+
+			window.addEventListener('pointermove', handleNodeConfigFabPointerMove);
+			window.addEventListener('pointerup', handleNodeConfigFabPointerEnd);
+			window.addEventListener('pointercancel', handleNodeConfigFabPointerEnd);
+			// 视口相关事件全部收口到同一套钳制逻辑，避免只监听 resize 时漏掉转屏与 bfcache 恢复
+			window.addEventListener('resize', scheduleNodeConfigFabClamp);
+			window.addEventListener('orientationchange', scheduleNodeConfigFabClamp);
+			window.addEventListener('pageshow', scheduleNodeConfigFabClamp);
+			if (window.visualViewport) {
+				window.visualViewport.addEventListener('resize', scheduleNodeConfigFabClamp);
+			}
+		}
+
+		function showNodeConfigFab() {
+			const fab = document.getElementById('nodeConfigFab');
+			if (!fab) return;
+			bindNodeConfigFab();
+			fab.classList.add('show');
+			// 必须在 .show 之后：display:none 时量不到尺寸
+			applySavedNodeConfigFabPosition();
+			clampFabToViewport();
+		}
+
+		// 头部一行标题 + 一行副标题：提问态 / 结果态文案不同，统一从这里改
+		function setNodeConfigWizardHeader(title, subtitle) {
+			const titleEl = document.getElementById('ncfgTitle');
+			if (titleEl) titleEl.textContent = title;
+			const subtitleEl = document.getElementById('ncfgSubtitle');
+			if (subtitleEl) subtitleEl.textContent = subtitle;
+		}
+
+		function setNodeConfigResultCount(value) {
+			const countEl = document.getElementById('ncfgResultCount');
+			if (!countEl) return;
+			countEl.textContent = (value === undefined || value === null) ? '' : String(value);
+		}
+
+		// 进度条按「实际可见问题数」推进：Pages 是 2 问，Workers + 自定义域才是 3 问，
+		// 不会出现永远走不到的第三步
+		function updateNodeConfigProgress() {
+			const bar = document.getElementById('ncfgProgress');
+			if (!bar) return;
+			const needGrpc = nodeConfigAnswers.deploy === 'workers' && nodeConfigAnswers.customDomain;
+			const total = needGrpc ? 3 : 2;
+			let done = 0;
+			if (nodeConfigAnswers.deploy) done = 1;
+			if (nodeConfigAnswers.deploy && nodeConfigAnswers.customDomain) done = needGrpc ? 3 : 2;
+			bar.style.width = Math.max(18, Math.round(done / total * 100)) + '%';
+		}
+
+		// 正文可滚动时底部渐隐：提示下面还有内容，避免"列表被切了一半"的错觉
+		function syncNodeConfigBodyFade() {
+			['ncfgQuestionPanel', 'ncfgResultPanel'].forEach(function (id) {
+				const panel = document.getElementById(id);
+				if (!panel || panel.style.display === 'none') return;
+				const canScroll = panel.scrollHeight - panel.clientHeight - panel.scrollTop > 8;
+				panel.classList.toggle('can-scroll', canScroll);
+			});
+		}
+
+		let nodeConfigPanelScrollBound = false;
+
+		function bindNodeConfigPanelScroll() {
+			if (nodeConfigPanelScrollBound) return;
+			nodeConfigPanelScrollBound = true;
+			['ncfgQuestionPanel', 'ncfgResultPanel'].forEach(function (id) {
+				const panel = document.getElementById(id);
+				if (panel) panel.addEventListener('scroll', syncNodeConfigBodyFade);
+			});
+		}
+
+		function openNodeConfigWizard() {
+			const modal = document.getElementById('nodeConfigWizardModal');
+			if (!modal) return;
+			resetNodeConfigWizard();
+			modal.classList.add('show');
+			bindNodeConfigPanelScroll();
+			const fab = document.getElementById('nodeConfigFab');
+			if (fab) fab.setAttribute('aria-expanded', 'true');
+			updateNodeConfigProgress();
+			syncNodeConfigBodyFade();
+		}
+
+		function closeNodeConfigWizard(event) {
+			if (event && event.target && event.target.id !== 'nodeConfigWizardModal') return;
+			const modal = document.getElementById('nodeConfigWizardModal');
+			if (modal) modal.classList.remove('show');
+			const fab = document.getElementById('nodeConfigFab');
+			if (fab) fab.setAttribute('aria-expanded', 'false');
+			closeNodeConfigConfirm();
+		}
+
+		function resetNodeConfigWizard() {
+			nodeConfigAnswers = { deploy: '', customDomain: false, grpc: false };
+			nodeConfigPendingTemplateId = null;
+
+			document.querySelectorAll('input[name="ncfgDeploy"]').forEach(function (radio) { radio.checked = false; });
+			const customDomainInput = document.getElementById('ncfgCustomDomain');
+			if (customDomainInput) customDomainInput.checked = false;
+			const grpcInput = document.getElementById('ncfgGrpc');
+			if (grpcInput) grpcInput.checked = false;
+
+			syncNodeConfigOptionStyles();
+
+			// Q3 用 grid-template-rows 0fr → 1fr 控制显隐，靠类名而不是 display
+			const grpcQuestion = document.getElementById('ncfgGrpcQuestion');
+			if (grpcQuestion) grpcQuestion.classList.remove('is-shown');
+
+			// 正文容器是 display:grid（靠 gap 控间距），显隐必须写 grid，写成 block 会让间距全部失效
+			const questionPanel = document.getElementById('ncfgQuestionPanel');
+			if (questionPanel) questionPanel.style.display = 'grid';
+			const resultPanel = document.getElementById('ncfgResultPanel');
+			if (resultPanel) resultPanel.style.display = 'none';
+			const foot = document.getElementById('ncfgFoot');
+			if (foot) foot.style.display = 'flex';
+
+			setNodeConfigWizardHeader('节点配置向导', '回答几个问题，帮你从当前可用的模板里挑一个。');
+			setNodeConfigResultCount('');
+			setNodeConfigStatus('idle', '');
+			renderNodeConfigTemplateList([], true);
+			updateNodeConfigProgress();
+			syncNodeConfigBodyFade();
+
+			const submitBtn = document.getElementById('ncfgSubmitBtn');
+			if (submitBtn) {
+				submitBtn.disabled = true;
+				submitBtn.textContent = '匹配节点配置模板';
+			}
+		}
+
+		// 勾选态改由 aria-checked / aria-pressed 驱动（旧版是 .is-checked 类），
+		// 这里统一按原生控件的 checked 值回写属性，样式表就能自动生效
+		function syncNodeConfigOptionStyles() {
+			document.querySelectorAll('.nw-choice').forEach(function (choice) {
+				const input = choice.querySelector('input[name="ncfgDeploy"]');
+				choice.setAttribute('aria-checked', String(!!(input && input.checked)));
+			});
+
+			document.querySelectorAll('.nw-seg').forEach(function (seg) {
+				const group = seg.getAttribute('data-seg');
+				const input = document.getElementById(group === 'grpc' ? 'ncfgGrpc' : 'ncfgCustomDomain');
+				const value = (input && input.checked) ? '1' : '0';
+				seg.querySelectorAll('.nw-seg-btn').forEach(function (btn) {
+					btn.setAttribute('aria-pressed', String(btn.getAttribute('data-val') === value));
+				});
+			});
+		}
+
+		// 分段控件不改取数逻辑：点「是 / 否」只把值写回原生 checkbox，再走既有的 onNodeConfigWizardChange
+		function setNodeConfigBooleanAnswer(field, value) {
+			const input = document.getElementById(field === 'grpc' ? 'ncfgGrpc' : 'ncfgCustomDomain');
+			if (!input) return;
+			input.checked = !!value;
+			onNodeConfigWizardChange();
+		}
+
+		// Q1 选 workers + Q2 选「是」，才会追问 Q3；其余组合 gRPC 一律为 false
+		function onNodeConfigWizardChange() {
+			const checkedDeploy = document.querySelector('input[name="ncfgDeploy"]:checked');
+			nodeConfigAnswers.deploy = checkedDeploy ? checkedDeploy.value : '';
+
+			const customDomainInput = document.getElementById('ncfgCustomDomain');
+			nodeConfigAnswers.customDomain = !!(customDomainInput && customDomainInput.checked);
+
+			const canAskGrpc = nodeConfigAnswers.deploy === 'workers' && nodeConfigAnswers.customDomain;
+			const grpcQuestion = document.getElementById('ncfgGrpcQuestion');
+			if (grpcQuestion) grpcQuestion.classList.toggle('is-shown', canAskGrpc);
+
+			const grpcInput = document.getElementById('ncfgGrpc');
+			if (!canAskGrpc && grpcInput) grpcInput.checked = false;
+			nodeConfigAnswers.grpc = !!(canAskGrpc && grpcInput && grpcInput.checked);
+
+			syncNodeConfigOptionStyles();
+			updateNodeConfigProgress();
+
+			const submitBtn = document.getElementById('ncfgSubmitBtn');
+			if (submitBtn) submitBtn.disabled = !nodeConfigAnswers.deploy;
+
+			// Q3 展开 / 收起会改变正文高度，重新判断一次是否需要底部渐隐
+			syncNodeConfigBodyFade();
+		}
+
+		// 由答案生成参与匹配的三个字段
+		function buildNodeConfigFields() {
+			const worker = nodeConfigAnswers.deploy === 'workers';
+			const customDomain = !!nodeConfigAnswers.customDomain;
+			const grpc = worker && customDomain && !!nodeConfigAnswers.grpc;
+			return { Worker: worker, '自定义域': customDomain, 'gRPC': grpc };
+		}
+
+		function escapeNodeConfigText(value) {
+			return String(value === undefined || value === null ? '' : value)
+				.replace(/&/g, '&amp;')
+				.replace(/</g, '&lt;')
+				.replace(/>/g, '&gt;')
+				.replace(/"/g, '&quot;')
+				.replace(/'/g, '&#39;');
+		}
+
+		// 必要条件里的每个字段都必须与生成字段严格相等；没出现在必要条件里的字段视为不限制
+		function matchNodeConfigTemplates(fields) {
+			const templates = (nodeConfigData && Array.isArray(nodeConfigData['节点配置模板'])) ? nodeConfigData['节点配置模板'] : [];
+			const conditions = (nodeConfigData && Array.isArray(nodeConfigData['节点配置条件'])) ? nodeConfigData['节点配置条件'] : [];
+			const matchedIds = new Set();
+
+			conditions.forEach(function (condition) {
+				const need = condition && condition['必要条件'];
+				if (!need || typeof need !== 'object') return;
+				const keys = Object.keys(need);
+				if (!keys.length) return;
+
+				const satisfied = keys.every(function (key) {
+					return Object.prototype.hasOwnProperty.call(fields, key) && fields[key] === need[key];
+				});
+				if (!satisfied) return;
+
+				const ids = Array.isArray(condition['适配节点配置id']) ? condition['适配节点配置id'] : [];
+				ids.forEach(function (id) { matchedIds.add(String(id)); });
+			});
+
+			return templates.filter(function (template) {
+				return !!template && matchedIds.has(String(template.id));
+			});
+		}
+
+		function findNodeConfigTemplate(id) {
+			const templates = (nodeConfigData && Array.isArray(nodeConfigData['节点配置模板'])) ? nodeConfigData['节点配置模板'] : [];
+			return templates.find(function (template) {
+				return !!template && String(template.id) === String(id);
+			}) || null;
+		}
+
+		// 返回该模板命中的第一个门控（即当前版本不满足）或 null（全部满足）
+		function getNodeConfigTemplateBlock(template) {
+			if (!template) return null;
+			const config = template.config;
+			for (let i = 0; i < NODE_CONFIG_FEATURE_GATES.length; i++) {
+				const gate = NODE_CONFIG_FEATURE_GATES[i];
+				if (!gate.isUsed(config)) continue;
+				if (!gate.isEnabled()) return gate;
+			}
+			return null;
+		}
+
+		// 拆成 { visible, blocked }；blocked 不要静默丢弃，状态栏要提示"已隐藏 N 个…"
+		function splitNodeConfigTemplatesByVersion(list) {
+			const visible = [];
+			const blocked = [];
+			(list || []).forEach(function (template) {
+				if (getNodeConfigTemplateBlock(template)) {
+					blocked.push(template);
+				} else {
+					visible.push(template);
+				}
+			});
+			return { visible: visible, blocked: blocked };
+		}
+
+		// 收集该模板命中的全部门控标签（不短路）：判定只看第一个，但文案要把原因说全，
+		// 否则用户为 ALPN 升级到 ALPN 下限之后仍看不到模板，却没人预告它还依赖 xmux
+		function collectNodeConfigBlockedGateLabels(template) {
+			const labels = [];
+			if (!template) return labels;
+			const config = template.config;
+			for (let i = 0; i < NODE_CONFIG_FEATURE_GATES.length; i++) {
+				const gate = NODE_CONFIG_FEATURE_GATES[i];
+				if (!gate.isUsed(config)) continue;
+				if (gate.isEnabled()) continue;
+				if (labels.indexOf(gate.label) === -1) labels.push(gate.label);
+			}
+			return labels;
+		}
+
+		// 被拦下的模板归因到门控标签（去重、按首次出现保序），用于拼状态栏文案
+		function describeNodeConfigBlockedGates(blockedList) {
+			const labels = [];
+			(blockedList || []).forEach(function (template) {
+				collectNodeConfigBlockedGateLabels(template).forEach(function (label) {
+					if (labels.indexOf(label) === -1) labels.push(label);
+				});
+			});
+			return labels.length ? labels.join('、') : '未知功能';
+		}
+
+		// 版本号文本与"当前 Worker 版本"提示；版本号拿不到时也要说清楚，别让用户以为数据坏了
+		function hasNodeConfigVersion() {
+			return cachedCurrentVersionNumber > 0 && !!cachedCurrentVersionFullText;
+		}
+
+		function getNodeConfigVersionLabel() {
+			return hasNodeConfigVersion() ? ('v2.1.' + cachedCurrentVersionFullText) : '';
+		}
+
+		// 部分模板被隐藏时的说明（拼在"匹配到 N 个"后面）
+		function buildNodeConfigBlockedNotice(blockedList) {
+			const count = (blockedList || []).length;
+			if (!count) return '';
+			const labels = describeNodeConfigBlockedGates(blockedList);
+			if (hasNodeConfigVersion()) {
+				return '另有 ' + count + ' 个模板因当前版本 ' + getNodeConfigVersionLabel() + ' 不支持「' + labels + '」已隐藏';
+			}
+			return '另有 ' + count + ' 个模板已隐藏：未能获取到当前 Worker 版本号，无法确认它是否支持「' + labels + '」';
+		}
+
+		// 全部模板都被版本门控拦下时的说明（给 is-empty 状态用）
+		function buildNodeConfigAllBlockedNotice(blockedList) {
+			const labels = describeNodeConfigBlockedGates(blockedList);
+			if (hasNodeConfigVersion()) {
+				return '满足条件的模板都依赖当前版本 ' + getNodeConfigVersionLabel() + ' 尚未支持的功能（' + labels +
+					'），可升级 Worker 后重试。';
+			}
+			return '满足条件的模板都依赖「' + labels + '」，但没能获取到当前 Worker 版本号，无法确认是否支持；' +
+				'可先刷新页面重试，或升级 Worker 后再来。';
+		}
+
+		// 状态条图标（loading 用旋转圈，其余用内联 SVG）
+		const NODE_CONFIG_STATUS_ICONS = {
+			ready: '<path d="M20 6L9 17l-5-5"></path>',
+			empty: '<circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path>',
+			error: '<path d="M12 3.5l8.5 15h-17z"></path><path d="M12 9.5v4.5M12 17h.01"></path>'
+		};
+
+		// 状态条四态：loading / ready（绿色 is-ok）/ empty / error；kind 为 idle 或文案为空时整条隐藏
+		function setNodeConfigStatus(kind, text) {
+			const status = document.getElementById('ncfgStatus');
+			if (!status) return;
+			if (!kind || kind === 'idle' || !text) {
+				status.className = 'nw-status';
+				status.innerHTML = '';
+				return;
+			}
+			// ready 在样式表里叫 is-ok，其余与 kind 同名
+			status.className = 'nw-status is-' + (kind === 'ready' ? 'ok' : kind);
+			const icon = (kind === 'loading')
+				? '<span class="nw-spin nw-spin-brand" aria-hidden="true"></span>'
+				: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true">' +
+				(NODE_CONFIG_STATUS_ICONS[kind] || NODE_CONFIG_STATUS_ICONS.empty) + '</svg>';
+			status.innerHTML = icon + '<span>' + escapeNodeConfigText(text) + '</span>';
+		}
+
+		function showNodeConfigResultPanel(title) {
+			const questionPanel = document.getElementById('ncfgQuestionPanel');
+			if (questionPanel) questionPanel.style.display = 'none';
+			// 结果区同样是 display:grid（靠 gap 控间距），写成 block 会让状态条和列表贴死
+			const resultPanel = document.getElementById('ncfgResultPanel');
+			if (resultPanel) resultPanel.style.display = 'grid';
+			const titleEl = document.getElementById('ncfgResultTitle');
+			if (titleEl) titleEl.textContent = title;
+			// 结果态不要底部操作栏，只保留右上角的「返回修改」
+			const foot = document.getElementById('ncfgFoot');
+			if (foot) foot.style.display = 'none';
+			setNodeConfigWizardHeader('节点配置向导', '正在按你的答案筛模板。');
+		}
+
+		function backToNodeConfigQuestions() {
+			const questionPanel = document.getElementById('ncfgQuestionPanel');
+			if (questionPanel) questionPanel.style.display = 'grid';
+			const resultPanel = document.getElementById('ncfgResultPanel');
+			if (resultPanel) resultPanel.style.display = 'none';
+			const foot = document.getElementById('ncfgFoot');
+			if (foot) foot.style.display = 'flex';
+
+			setNodeConfigWizardHeader('节点配置向导', '回答几个问题，帮你从当前可用的模板里挑一个。');
+			updateNodeConfigProgress();
+
+			const submitBtn = document.getElementById('ncfgSubmitBtn');
+			if (submitBtn) {
+				submitBtn.disabled = !nodeConfigAnswers.deploy;
+				submitBtn.textContent = '匹配节点配置模板';
+			}
+			syncNodeConfigBodyFade();
+		}
+
+		// 推荐指数（主观评分，0~5，可能是 3 / 3.5 / 4.5 这类小数）；数据缺失或非法一律按 0 处理
+		function getNodeConfigTemplateScore(template) {
+			const score = Number(template && template['主观评分']);
+			return Number.isFinite(score) ? score : 0;
+		}
+
+		// 降序排推荐指数，同分按 id 升序保持稳定；slice() 保证不动 nodeConfigData['节点配置模板'] 的原始顺序
+		function sortNodeConfigTemplatesByScore(list) {
+			const source = Array.isArray(list) ? list : [];
+			return source.slice().sort(function (a, b) {
+				return getNodeConfigTemplateScore(b) - getNodeConfigTemplateScore(a) ||
+					(Number(a && a.id) - Number(b && b.id));
+			});
+		}
+
+		// 星级：底星是灰的，实心星绝对定位覆盖上去，靠 width 百分比裁切出 4.5 这种半颗星
+		function buildNodeConfigScoreHtml(template) {
+			const score = getNodeConfigTemplateScore(template);
+			if (!(score > 0)) return '';
+
+			const percent = Math.min(100, Math.max(0, score / 5 * 100));
+			const percentText = (Math.round(percent * 10) / 10) + '%';
+			const scoreText = String(score).replace(/\.0$/, '');
+			const label = '推荐指数 ' + scoreText + ' / 5';
+
+			return '<span class="nw-meta">' +
+				'<span class="nw-stars" role="img" aria-label="' + escapeNodeConfigText(label) + '">' +
+				'<span class="nw-stars-base">★★★★★</span>' +
+				'<span class="nw-stars-fill" style="width:' + escapeNodeConfigText(percentText) + '">★★★★★</span>' +
+				'</span>' +
+				'<span class="nw-score">' + escapeNodeConfigText(scoreText) + '</span>' +
+				'</span>';
+		}
+
+		function renderNodeConfigTemplateList(list, loading) {
+			const box = document.getElementById('ncfgTemplateList');
+			if (!box) return;
+
+			if (loading) {
+				box.innerHTML = '';
+				return;
+			}
+
+			const templates = Array.isArray(list) ? list : [];
+			box.innerHTML = templates.map(function (template, index) {
+				const name = escapeNodeConfigText(template.name || ('模板 ' + template.id));
+				const desc = escapeNodeConfigText(template['特点描述'] || '');
+				const tags = Array.isArray(template['标签']) ? template['标签'] : [];
+				const tagHtml = tags.map(function (tag) {
+					return '<span class="nw-tag">' + escapeNodeConfigText(tag) + '</span>';
+				}).join('');
+				const scoreHtml = buildNodeConfigScoreHtml(template);
+
+				return '<button type="button" class="nw-tpl" data-template-id="' +
+					escapeNodeConfigText(template.id) + '" onclick="requestNodeConfigSwitch(this.dataset.templateId)">' +
+					'<span class="nw-tpl-top">' +
+					// 列表已按推荐指数降序排过，第一张就是最匹配的那张
+					(index === 0 ? '<span class="nw-badge">最匹配</span>' : '') +
+					'<span class="nw-tpl-name">' + name + '</span>' +
+					'<span class="nw-tpl-id">#' + escapeNodeConfigText(template.id) + '</span>' +
+					'</span>' +
+					scoreHtml +
+					(desc ? '<span class="nw-tpl-desc">' + desc + '</span>' : '') +
+					(tagHtml ? '<span class="nw-tags">' + tagHtml + '</span>' : '') +
+					'<span class="nw-go" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">' +
+					'<path d="M9 6l6 6-6 6"></path></svg></span>' +
+					'</button>';
+			}).join('');
+
+			// 列表内容变了，重新判断一次是否需要底部渐隐
+			syncNodeConfigBodyFade();
+		}
+
+		// 加载态骨架屏：替代一片空白，避免结果区高度忽然跳变
+		function renderNodeConfigSkeleton() {
+			const box = document.getElementById('ncfgTemplateList');
+			if (!box) return;
+			box.innerHTML = '<div class="nw-skel">' +
+				'<div class="nw-skel-card"><div class="nw-sk nw-sk-62"></div>' +
+				'<div class="nw-sk nw-sk-32"></div><div class="nw-sk nw-sk-90"></div></div>' +
+				'<div class="nw-skel-card"><div class="nw-sk nw-sk-48"></div>' +
+				'<div class="nw-sk nw-sk-32"></div><div class="nw-sk nw-sk-78"></div></div>' +
+				'</div>';
+			syncNodeConfigBodyFade();
+		}
+
+		// 空 / 错状态：居中图标 + 说明 + 两个可执行的出口，不让弹窗停在死状态
+		function renderNodeConfigRetry(kind, title, desc) {
+			const box = document.getElementById('ncfgTemplateList');
+			if (!box) return;
+			const isError = kind === 'error';
+			const icon = isError
+				? '<path d="M12 3.5l8.5 15h-17z"></path><path d="M12 9.5v4.5M12 17h.01"></path>'
+				: '<circle cx="12" cy="12" r="9"></circle><path d="M8 15.5c1.2-1.6 6.8-1.6 8 0"></path>' +
+				'<path d="M9 9.5h.01M15 9.5h.01"></path>';
+			const secondaryLabel = isError ? '关闭' : '返回修改';
+			const secondaryAction = isError ? 'closeNodeConfigWizard()' : 'backToNodeConfigQuestions()';
+			const primaryLabel = isError ? '重新加载' : '重新匹配';
+
+			box.innerHTML = '<div class="nw-empty">' +
+				'<span class="nw-empty-ic' + (isError ? ' is-err' : '') + '" aria-hidden="true">' +
+				'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">' + icon + '</svg></span>' +
+				'<h5>' + escapeNodeConfigText(title) + '</h5>' +
+				'<p>' + escapeNodeConfigText(desc) + '</p>' +
+				'<div class="nw-empty-actions">' +
+				'<button type="button" class="nw-btn nw-btn-ghost nw-btn-sm" onclick="' + secondaryAction + '">' +
+				secondaryLabel + '</button>' +
+				'<button type="button" class="nw-btn nw-btn-primary nw-btn-sm" onclick="submitNodeConfigWizard()">' +
+				primaryLabel + '</button>' +
+				'</div>' +
+				'</div>';
+			syncNodeConfigBodyFade();
+		}
+
+		async function submitNodeConfigWizard() {
+			if (!nodeConfigAnswers.deploy) {
+				showToast('请先选择当前节点项目的部署方式', 'info');
+				return;
+			}
+
+			showNodeConfigResultPanel('适配的节点配置模板');
+			setNodeConfigResultCount('');
+			setNodeConfigStatus('loading', '正在匹配适配的节点配置…');
+			renderNodeConfigSkeleton();
+
+			const ok = await loadNodeConfigData();
+			if (!ok) {
+				setNodeConfigStatus('error', '节点配置数据加载失败，请检查网络后重试');
+				renderNodeConfigRetry('error', '节点配置数据加载失败',
+					'没能取到节点配置数据，请检查网络后重试；浮动入口会一直保留，不会丢。');
+				return;
+			}
+
+			const fields = buildNodeConfigFields();
+			const matched = matchNodeConfigTemplates(fields);
+
+			if (!matched.length) {
+				setNodeConfigStatus('empty', '按当前答案没有命中任何可用的节点配置模板');
+				setNodeConfigResultCount(0);
+				renderNodeConfigRetry('empty', '没有匹配到模板',
+					'按当前答案没有命中任何模板。试试换部署方式，或关掉 gRPC 再匹配一次。');
+				return;
+			}
+
+			// 版本号决定模板能不能用：等它到手（或超时）再过滤，避免版本号未到时把所有模板误判成不支持
+			await waitNodeConfigVersionReady();
+			const split = splitNodeConfigTemplatesByVersion(matched);
+
+			if (!split.visible.length) {
+				setNodeConfigStatus('empty', buildNodeConfigAllBlockedNotice(split.blocked));
+				setNodeConfigResultCount(0);
+				renderNodeConfigRetry('empty', '没有可用的模板',
+					'满足条件的模板都被当前版本的功能门控挡住了，可先升级 Worker 再回来匹配。');
+				return;
+			}
+
+			let statusText = '已为你匹配到 ' + split.visible.length + ' 个适配的节点配置模板';
+			const blockedNotice = buildNodeConfigBlockedNotice(split.blocked);
+			if (blockedNotice) statusText += '；' + blockedNotice;
+			setNodeConfigStatus('ready', statusText);
+			setNodeConfigResultCount(split.visible.length);
+			setNodeConfigWizardHeader('节点配置向导', '点任意模板即可套用，切换前会再确认一次。');
+			renderNodeConfigTemplateList(sortNodeConfigTemplatesByScore(split.visible));
+		}
+
+		function requestNodeConfigSwitch(id) {
+			const template = findNodeConfigTemplate(id);
+			if (!template) {
+				showToast('模板不存在，请重新选择', 'error');
+				return;
+			}
+
+			// 兜底：列表已按版本过滤过，这里再挡一次，避免旧渲染结果或手动调用绕过门控
+			const blockedGate = getNodeConfigTemplateBlock(template);
+			if (blockedGate) {
+				showToast('当前版本不支持该模板用到的「' + blockedGate.label + '」功能，请先升级 Worker', 'error');
+				return;
+			}
+
+			nodeConfigPendingTemplateId = id;
+
+			// 确认框不再用一句红字，而是把目标模板单独拎成一块卡片：名称 + ID + 推荐指数，重名也不会选错
+			const nameEl = document.getElementById('ncfgConfirmName');
+			if (nameEl) nameEl.textContent = template.name || ('模板 ' + template.id);
+			const idEl = document.getElementById('ncfgConfirmId');
+			if (idEl) idEl.textContent = '#' + template.id;
+			const metaEl = document.getElementById('ncfgConfirmMeta');
+			if (metaEl) {
+				const score = getNodeConfigTemplateScore(template);
+				const scoreText = score > 0 ? String(score).replace(/\.0$/, '') : '—';
+				const tags = Array.isArray(template['标签']) ? template['标签'] : [];
+				metaEl.textContent = '推荐指数 ' + scoreText + ' · ' + tags.length + ' 项特性';
+			}
+
+			const confirmModal = document.getElementById('nodeConfigConfirmModal');
+			if (confirmModal) confirmModal.classList.add('show');
+			// 焦点默认落在「取消」：切换是可撤销操作，不该默认停在会改数据的按钮上
+			const cancelBtn = document.getElementById('ncfgConfirmCancelBtn');
+			if (cancelBtn) cancelBtn.focus();
+		}
+
+		function closeNodeConfigConfirm(event) {
+			if (event && event.target && event.target.id !== 'nodeConfigConfirmModal') return;
+			const confirmModal = document.getElementById('nodeConfigConfirmModal');
+			if (confirmModal) confirmModal.classList.remove('show');
+			nodeConfigPendingTemplateId = null;
+		}
+
+		// 判断是否为「纯对象」：数组、null、Date 等一律不算，用于决定深合并还是整体替换
+		function isPlainConfigObject(value) {
+			if (!value || typeof value !== 'object') return false;
+			if (Array.isArray(value)) return false;
+			const proto = Object.getPrototypeOf(value);
+			return proto === Object.prototype || proto === null;
+		}
+
+		// 原型污染兜底：config.json 的模板数据来自远端，极端情况下可能出现这些键
+		const NODE_CONFIG_FORBIDDEN_KEYS = ['__proto__', 'constructor', 'prototype'];
+
+		// 把模板 config 逐键落到目标 config 的顶层（confirmNodeConfigSwitch 提交前调用）
+		// - 只遍历模板的自有键：模板没有的顶层字段（UUID / HOST / HOSTS / PATH / LINK / 优选订阅生成 / 订阅转换配置 / 反代 / CF / TG / 加载时间 …）一个都不动
+		// - 普通对象递归深合并（连接复用、SS、xmux 这类），数组与标量直接替换
+		// - 值统一 JSON 深拷贝，避免把模板数据里的对象引用挂到 currentConfig（后续编辑会污染模板数据）
+		// - "" / 0 / false / null 都是有效值（如 ALPN:"" 表示显式清空），不能因为 falsy 跳过
+		function applyNodeConfigTemplateConfig(target, templateConfig) {
+			if (!isPlainConfigObject(target) || !isPlainConfigObject(templateConfig)) return target;
+
+			Object.keys(templateConfig).forEach(function (key) {
+				if (!Object.prototype.hasOwnProperty.call(templateConfig, key)) return;
+				// 危险键直接丢弃，避免通过模板数据改动对象原型
+				if (NODE_CONFIG_FORBIDDEN_KEYS.indexOf(key) !== -1) return;
+
+				const incoming = templateConfig[key];
+				// undefined 不是合法 JSON 值，直接跳过，避免 JSON.parse 抛错
+				if (incoming === undefined) return;
+
+				// 两边都是普通对象才深合并，其余情况（数组 / 标量 / 类型不一致）整体替换
+				if (isPlainConfigObject(incoming) && isPlainConfigObject(target[key])) {
+					applyNodeConfigTemplateConfig(target[key], incoming);
+					return;
+				}
+
+				target[key] = JSON.parse(JSON.stringify(incoming));
+			});
+
+			return target;
+		}
+
+		// config.json 里「节点配置模板」按单条记录存放；历史数据若是数组，则按 id 定位后替换
+		function buildNodeConfigRecord(existing, template) {
+			const nextConfigValue = JSON.parse(JSON.stringify(template.config || {}));
+
+			if (Array.isArray(existing)) {
+				const list = existing.map(function (item) {
+					return (item && typeof item === 'object') ? JSON.parse(JSON.stringify(item)) : {};
+				});
+				const hit = list.find(function (item) { return String(item.id) === String(template.id); });
+				if (hit) {
+					hit.name = template.name;
+					hit.config = nextConfigValue;
+				} else {
+					list.push({ id: template.id, name: template.name, config: nextConfigValue });
+				}
+				return list;
+			}
+
+			const base = (existing && typeof existing === 'object') ? JSON.parse(JSON.stringify(existing)) : {};
+			base.id = template.id;
+			base.name = template.name;
+			base.config = nextConfigValue;
+			return base;
+		}
+
+		async function postNodeConfigToServer(config) {
+			const response = await fetch('/admin/config.json', {
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+					'Cache-Control': 'no-cache, no-store, must-revalidate',
+					'Pragma': 'no-cache',
+					'Expires': '0'
+				},
+				body: JSON.stringify(config)
+			});
+			if (!response.ok) throw new Error('保存失败');
+		}
+
+		// 切换模板并提交成功后，按 currentConfig 把「详细配置」相关控件刷成新值。
+		// 不做这一步的话表单还显示旧值：用户随后点任一模块的「保存」（saveConfig）就会把 DOM 里的旧值
+		// 写回 currentConfig 再 POST，等于把刚切换好的配置又改回去。
+		// 注意：只同步控件，不清空 modifiedSections（其它模块的未保存编辑要保留），
+		// 也不重算 PATH / 完整节点路径 / LINK / 加载时间（这些由 Worker 重新生成，前端不许编造）。
+		function syncNodeConfigFormAfterSwitch() {
+			if (!currentConfig || typeof currentConfig !== 'object') return;
+
+			// 协议类型 / SS：SS 相关下拉先同步，它会在需要时补上 ss 选项（与 renderUI 顺序保持一致）
+			const protocolSelect = document.getElementById('protocol');
+			syncSSProtocolSettingsFromConfig();
+			if (protocolSelect) protocolSelect.value = currentConfig['协议类型'] || 'vless';
+
+			// 传输协议 + gRPC 模式/UA（内部会按协议刷新端口标签、可用性与连接复用显隐）
+			syncTransportSettingsFromConfig();
+			updateProtocol();
+			syncXmuxFromConfig();
+
+			// 跳过证书验证：字段被模板新增时也要把分组放出来，否则用户看不见却仍会被 saveConfig 写回
+			const skipVerifyGroup = document.getElementById('skipVerifyGroup');
+			const skipVerifyCheckbox = document.getElementById('skipVerify');
+			if (currentConfig['跳过证书验证'] !== undefined) {
+				if (skipVerifyGroup) skipVerifyGroup.style.setProperty('display', 'flex', 'important');
+			} else if (skipVerifyGroup) {
+				skipVerifyGroup.style.setProperty('display', 'none', 'important');
+			}
+			if (skipVerifyCheckbox) skipVerifyCheckbox.checked = !!currentConfig['跳过证书验证'];
+
+			// 指纹伪装（含分组显隐）
+			syncFingerprintSelectFromConfig();
+
+			// ALPN（同时复位 loadedALPNValue，避免把同步结果误判成"用户改了 ALPN"）
+			syncALPNSelectFromConfig();
+
+			// ECH：勾选态 + 可用性 + DNS / 解析域名回填
+			const echModule = document.getElementById('echModule');
+			const enableECHCheckbox = document.getElementById('enableECH');
+			if (currentConfig['ECH'] !== undefined) {
+				if (echModule) echModule.style.display = 'block';
+				if (enableECHCheckbox) enableECHCheckbox.checked = !!currentConfig['ECH'];
+				updateECHOptionState();
+				populateEchDNSSelect();
+				populateEchSNISelect();
+			} else if (echModule) {
+				echModule.style.display = 'none';
+			}
+
+			// 保存/取消按钮状态跟随 modifiedSections（本函数不增不减，只刷新一次）
+			updateButtonStates();
+		}
+
+		async function confirmNodeConfigSwitch() {
+			if (nodeConfigSwitching) return;
+
+			const template = findNodeConfigTemplate(nodeConfigPendingTemplateId);
+			if (!template) {
+				closeNodeConfigConfirm();
+				showToast('模板不存在，请重新选择', 'error');
+				return;
+			}
+
+			if (!currentConfig || !Object.keys(currentConfig).length) {
+				closeNodeConfigConfirm();
+				showToast('配置尚未加载完成，请稍后再试', 'error');
+				return;
+			}
+
+			if (!template.config || typeof template.config !== 'object') {
+				closeNodeConfigConfirm();
+				showToast('该模板缺少 config 字段，无法切换', 'error');
+				return;
+			}
+
+			const templateName = template.name || ('模板 ' + template.id);
+			const confirmBtn = document.getElementById('ncfgConfirmBtn');
+			const confirmBtnText = confirmBtn ? confirmBtn.textContent : '';
+			nodeConfigSwitching = true;
+			if (confirmBtn) {
+				confirmBtn.disabled = true;
+				confirmBtn.textContent = '提交中…';
+			}
+
+			try {
+				const nextConfig = JSON.parse(JSON.stringify(currentConfig));
+				// 模板只是"预设"：必须把 template.config 落到 config.json 的顶层字段才真正生效
+				//（后端 Worker 不读「节点配置模板」这条记录，只写记录等于什么都没发生）
+				applyNodeConfigTemplateConfig(nextConfig, template.config);
+				nextConfig[NODE_CONFIG_STORE_KEY] = buildNodeConfigRecord(nextConfig[NODE_CONFIG_STORE_KEY], template);
+
+				await postNodeConfigToServer(nextConfig);
+
+				currentConfig = nextConfig;
+				originalConfig = JSON.parse(JSON.stringify(nextConfig));
+
+				// 提交成功后把详细配置模块的表单刷成新值，否则用户随后点「保存」会把旧值写回去
+				// 表单同步属于 UI 收尾，失败不能反向把"已保存成功"变成"提交失败"
+				try {
+					syncNodeConfigFormAfterSwitch();
+				} catch (syncError) {
+					console.error('[节点配置向导] 切换后表单同步失败:', syncError);
+				}
+
+				showToast('✅ 节点配置已切换至 ' + templateName + '，请更新订阅获取最新节点', 'success');
+				closeNodeConfigConfirm();
+				closeNodeConfigWizard();
+			} catch (error) {
+				console.error('[节点配置向导] 提交 config.json 失败:', error);
+				closeNodeConfigConfirm();
+				showToast('😢 节点配置提交失败：' + (error && error.message ? error.message : '未知错误'), 'error');
+			} finally {
+				nodeConfigSwitching = false;
+				if (confirmBtn) {
+					confirmBtn.disabled = false;
+					confirmBtn.textContent = confirmBtnText || '确认切换';
+				}
+			}
+		}
+
+		// Esc 关闭：先关确认框（层级在上），再关向导弹窗；两条路径都不发请求
+		document.addEventListener('keydown', function (event) {
+			if (event.key !== 'Escape') return;
+			const confirmModal = document.getElementById('nodeConfigConfirmModal');
+			if (confirmModal && confirmModal.classList.contains('show')) {
+				closeNodeConfigConfirm();
+				return;
+			}
+			const modal = document.getElementById('nodeConfigWizardModal');
+			if (modal && modal.classList.contains('show')) closeNodeConfigWizard();
+		});
+
+		if (document.readyState === 'loading') {
+			document.addEventListener('DOMContentLoaded', function () { startNodeConfigLoad(0); });
+		} else {
+			startNodeConfigLoad(0);
 		}
 
 	</script>
