@@ -462,40 +462,65 @@
 		}
 
 		.inline-hint-btn {
+			position: relative;
+			z-index: 10;
 			display: inline-flex;
 			align-items: center;
-			justify-content: center;
-			width: 16px;
-			height: 16px;
-			padding: 0;
-			border: 1px solid #cbd5e1;
-			border-radius: 50%;
-			background: #f1f5f9;
-			color: #94a3b8;
-			font-size: 11px;
-			font-weight: 700;
+			gap: 5px;
+			height: 26px;
+			padding: 0 12px;
+			border: 1.5px solid rgba(246, 130, 31, 0.45);
+			border-radius: 999px;
+			background: rgba(246, 130, 31, 0.10);
+			color: #ea7d17;
+			font-size: 12.5px;
+			font-weight: 600;
 			line-height: 1;
+			white-space: nowrap;
 			cursor: pointer;
-			box-shadow: 0 1px 3px rgba(148, 163, 184, 0.3);
-			transition: transform .2s ease, box-shadow .2s ease, filter .2s ease, background .2s ease, color .2s ease, border-color .2s ease;
+			transition: all .2s ease;
+		}
+
+		.inline-hint-btn svg {
+			width: 13px;
+			height: 13px;
+			flex: none;
 		}
 
 		.inline-hint-btn:hover {
+			background: linear-gradient(135deg, #faab41, #f6821f);
+			color: #fff;
+			border-color: transparent;
 			transform: translateY(-1px);
-			background: #e2e8f0;
-			color: #64748b;
-			border-color: #94a3b8;
-			box-shadow: 0 2px 6px rgba(148, 163, 184, 0.4);
+			box-shadow: 0 4px 12px rgba(246, 130, 31, 0.35);
 		}
 
 		.inline-hint-btn:active {
 			transform: translateY(0);
-			filter: brightness(.95);
 		}
 
 		.inline-hint-btn:focus-visible {
-			outline: 2px solid #94a3b8;
+			outline: 2px solid #f6821f;
 			outline-offset: 2px;
+		}
+
+		/* 方案 D：首访引导脉冲 —— 橙色波纹从按钮扩散，播放 3 次（约 4.8s）后由 JS 移除 pulse 类 */
+		.inline-hint-btn.pulse {
+			animation: hintPulse 1.6s ease-out 3;
+		}
+
+		@keyframes hintPulse {
+			0% {
+				box-shadow: 0 0 0 0 rgba(246, 130, 31, 0.55);
+			}
+
+			70% {
+				box-shadow: 0 0 0 12px rgba(246, 130, 31, 0);
+			}
+
+			100% {
+				box-shadow: 0 0 0 0 rgba(246, 130, 31, 0);
+			}
 		}
 
 		.input-wrapper {
@@ -7824,9 +7849,621 @@
 			padding: 24px;
 		}
 
+		/* ==================== 自定义优选 · 填写说明（重设计） ==================== */
+		/* 作用域全部挂在 #authTokenHelpModal[data-mode="customIPs"] 下，类名统一 cip- 前缀，
+		   不影响 TOKEN / UUID 两个模式的既有样式。 */
+		#authTokenHelpModal[data-mode="customIPs"] {
+			--cip-surface: #f8fafc;
+			--cip-surface-2: #ffffff;
+			--cip-line: #e2e8f0;
+			--cip-line-strong: #cbd5e1;
+			--cip-ink: #0f172a;
+			--cip-ink-2: #334155;
+			--cip-ink-3: #64748b;
+			--cip-accent: #2563eb;
+			--cip-accent-soft: rgba(37, 99, 235, 0.08);
+			--cip-code-bg: #f8fafc;
+			--cip-code-ink: #1e293b;
+			--cip-tok-host: #1558c9;
+			--cip-tok-port: #7c3aed;
+			--cip-tok-note: #b45309;
+			--cip-ok: #067647;
+		}
+
+		html.dark-mode #authTokenHelpModal[data-mode="customIPs"] {
+			--cip-surface: #1c1f26;
+			--cip-surface-2: #1c1f26;
+			--cip-line: #2c3038;
+			--cip-line-strong: #3b414b;
+			--cip-ink: #edeef0;
+			--cip-ink-2: #c3c7ce;
+			--cip-ink-3: #8d939d;
+			--cip-accent: #60a5fa;
+			--cip-accent-soft: rgba(96, 165, 250, 0.12);
+			--cip-code-bg: #101216;
+			--cip-code-ink: #d7dae0;
+			--cip-tok-host: #7db4ff;
+			--cip-tok-port: #c4b5fd;
+			--cip-tok-note: #fdba74;
+			--cip-ok: #4ade80;
+		}
+
+		/* 弹窗容器：头/体/尾三段，仅中间滚动 */
 		#authTokenHelpModal[data-mode="customIPs"] .auth-help-modal {
+			display: flex !important;
+			flex-direction: column;
+			width: min(calc(100vw - 24px), 1120px);
 			max-width: calc(100vw - 24px);
-			width: min(calc(100vw - 24px), 1280px);
+			max-height: min(88vh, 860px);
+			overflow: hidden;
+			padding: 24px;
+		}
+
+		#authTokenHelpModal[data-mode="customIPs"] .api-docs {
+			display: contents;
+		}
+
+		#authTokenHelpModal[data-mode="customIPs"] .auth-help-title {
+			margin-bottom: 6px;
+		}
+
+		/* 内容分区：弹性列布局（display:flex 由 showAuthTokenHelpModal 以内联样式写入），
+		   把受限高度传导给 .cip-body，否则分区 min-height:auto 永不收缩，
+		   移动端抽屉超出 92vh 的下半部分会被 overflow:hidden 直接裁掉（无法滚动查看） */
+		#authTokenHelpModal[data-mode="customIPs"] #authTokenCustomIPsSection {
+			flex-direction: column;
+			flex: 1 1 auto;
+			min-height: 0;
+		}
+
+		.cip-sub {
+			flex: none;
+			margin: 0 0 16px;
+			font-size: 12.5px;
+			line-height: 1.65;
+			color: var(--cip-ink-3);
+		}
+
+		.cip-sub b {
+			color: var(--cip-ink-2);
+			font-weight: 600;
+		}
+
+		/* 分段控件：仅窄屏出现 */
+		.cip-seg {
+			display: none;
+		}
+
+		.cip-body {
+			display: grid;
+			grid-template-columns: 336px minmax(0, 1fr);
+			gap: 22px;
+			flex: 1 1 auto;
+			min-height: 0;
+			overflow-y: auto;
+			overscroll-behavior: contain;
+		}
+
+		.cip-col-left,
+		.cip-col-right {
+			display: flex;
+			flex-direction: column;
+			gap: 12px;
+			min-width: 0;
+		}
+
+		.cip-panel {
+			background: var(--cip-surface);
+			border: 1px solid var(--cip-line);
+			border-radius: 13px;
+			padding: 12px 14px;
+		}
+
+		.cip-panel-t {
+			margin: 0 0 4px;
+			font-size: 12px;
+			font-weight: 700;
+			letter-spacing: 0.06em;
+			color: var(--cip-ink-3);
+		}
+
+		.cip-rule {
+			display: grid;
+			grid-template-columns: 19px minmax(0, 1fr);
+			gap: 10px;
+			padding: 7px 0;
+			border-bottom: 1px dashed var(--cip-line);
+		}
+
+		.cip-rule:last-child {
+			border-bottom: 0;
+			padding-bottom: 0;
+		}
+
+		.cip-rule:first-of-type {
+			padding-top: 6px;
+		}
+
+		.cip-rule-n {
+			width: 19px;
+			height: 19px;
+			border-radius: 6px;
+			display: grid;
+			place-items: center;
+			font-size: 10.5px;
+			font-weight: 700;
+			background: var(--cip-accent-soft);
+			color: var(--cip-accent);
+			margin-top: 1px;
+		}
+
+		.cip-rule-b {
+			font-size: 12.5px;
+			font-weight: 650;
+			line-height: 1.45;
+			color: var(--cip-ink);
+		}
+
+		.cip-rule-b code {
+			font-family: Monaco, Consolas, "Courier New", monospace;
+			font-size: 11.5px;
+			padding: 1px 4px;
+			border-radius: 4px;
+			background: var(--cip-accent-soft);
+			color: var(--cip-tok-host);
+		}
+
+		.cip-rule-d {
+			font-size: 11.5px;
+			line-height: 1.55;
+			color: var(--cip-ink-3);
+			margin-top: 2px;
+		}
+
+		.cip-syn {
+			display: flex;
+			align-items: flex-end;
+			gap: 2px;
+			font-family: Monaco, Consolas, "Courier New", monospace;
+			font-size: 12.5px;
+			font-weight: 600;
+			padding: 4px 0 2px;
+			flex-wrap: wrap;
+		}
+
+		.cip-syn span {
+			padding: 2px 4px;
+			border-radius: 5px;
+		}
+
+		.cip-syn .cip-s-host {
+			color: var(--cip-tok-host);
+			background: rgba(21, 88, 201, 0.1);
+		}
+
+		.cip-syn .cip-s-port {
+			color: var(--cip-tok-port);
+			background: rgba(124, 58, 237, 0.1);
+			border-bottom: 1.5px dashed currentColor;
+		}
+
+		.cip-syn .cip-s-note {
+			color: var(--cip-tok-note);
+			background: rgba(180, 83, 9, 0.1);
+			border-bottom: 1.5px dashed currentColor;
+		}
+
+		.cip-syn .cip-s-sep {
+			color: var(--cip-ink-3);
+			padding: 0;
+		}
+
+		.cip-syn-cap {
+			font-size: 10.5px;
+			font-weight: 600;
+			color: var(--cip-ink-3);
+			margin-top: 8px;
+			display: flex;
+			gap: 10px;
+			flex-wrap: wrap;
+		}
+
+		.cip-syn-cap i {
+			width: 7px;
+			height: 7px;
+			border-radius: 2px;
+			display: inline-block;
+			margin-right: 4px;
+			transform: translateY(-1px);
+		}
+
+		.cip-legend {
+			display: grid;
+			gap: 6px;
+			margin-top: 10px;
+		}
+
+		.cip-lg {
+			display: grid;
+			grid-template-columns: 9px 74px minmax(0, 1fr);
+			align-items: center;
+			gap: 8px;
+			font-size: 11.5px;
+			line-height: 1.4;
+		}
+
+		.cip-lg i {
+			width: 9px;
+			height: 9px;
+			border-radius: 3px;
+		}
+
+		.cip-lg b {
+			font-weight: 650;
+			color: var(--cip-ink-2);
+		}
+
+		.cip-lg span {
+			color: var(--cip-ink-3);
+		}
+
+		.cip-grp-head {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			margin-bottom: 8px;
+			min-width: 0;
+		}
+
+		.cip-grp-head::before {
+			content: "";
+			width: 3px;
+			height: 13px;
+			border-radius: 2px;
+			background: var(--cip-accent);
+			flex: none;
+		}
+
+		.cip-grp-t {
+			font-size: 12.5px;
+			font-weight: 700;
+			color: var(--cip-ink);
+			white-space: nowrap;
+		}
+
+		.cip-grp-n {
+			font-size: 10px;
+			font-weight: 700;
+			padding: 1px 6px;
+			border-radius: 999px;
+			background: var(--cip-accent-soft);
+			color: var(--cip-accent);
+			flex: none;
+		}
+
+		.cip-grp-d {
+			font-size: 11px;
+			color: var(--cip-ink-3);
+			margin-left: auto;
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		.cip-rows {
+			display: grid;
+			gap: 6px;
+		}
+
+		.cip-row {
+			display: grid;
+			grid-template-columns: 66px minmax(0, 1fr) auto;
+			align-items: center;
+			gap: 9px;
+			padding: 5px 6px 5px 7px;
+			border: 1px solid var(--cip-line);
+			border-radius: 9px;
+			background: var(--cip-code-bg);
+			transition: border-color 0.15s ease, background 0.15s ease;
+		}
+
+		.cip-row:hover {
+			border-color: var(--cip-line-strong);
+		}
+
+		.cip-row:focus-within {
+			border-color: var(--cip-accent);
+			box-shadow: 0 0 0 3px var(--cip-accent-soft);
+		}
+
+		.cip-chip {
+			font-size: 10px;
+			font-weight: 700;
+			letter-spacing: 0.02em;
+			text-align: center;
+			padding: 3px 4px;
+			border-radius: 5px;
+			background: rgba(100, 116, 139, 0.12);
+			color: var(--cip-ink-2);
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		.cip-chip.is-host {
+			background: rgba(21, 88, 201, 0.14);
+			color: var(--cip-tok-host);
+		}
+
+		.cip-chip.is-port {
+			background: rgba(124, 58, 237, 0.14);
+			color: var(--cip-tok-port);
+		}
+
+		.cip-code-wrap {
+			min-width: 0;
+			overflow: hidden;
+		}
+
+		/* 单行显示：不换行、不产生横向滚动，超出只在地址段省略 */
+		.cip-code {
+			display: flex;
+			align-items: baseline;
+			font-family: Monaco, Consolas, "Courier New", monospace;
+			font-size: 12.5px;
+			line-height: 1.6;
+			color: var(--cip-code-ink);
+			white-space: nowrap;
+			overflow: hidden;
+			background: transparent;
+			padding: 0;
+			margin: 0;
+			border: 0;
+		}
+
+		.cip-code .cip-addr {
+			min-width: 0;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: pre;
+		}
+
+		.cip-code .cip-t-n {
+			flex: none;
+			margin-left: 3px;
+			color: var(--cip-tok-note);
+		}
+
+		.cip-code .cip-t-h {
+			color: var(--cip-tok-host);
+		}
+
+		.cip-code .cip-t-p {
+			color: var(--cip-tok-port);
+		}
+
+		.cip-copy {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			height: 26px;
+			min-width: 54px;
+			padding: 0 8px;
+			border: 1px solid var(--cip-line);
+			border-radius: 7px;
+			background: var(--cip-surface-2);
+			color: var(--cip-ink-3);
+			font-family: inherit;
+			font-size: 11px;
+			font-weight: 650;
+			cursor: pointer;
+			transition: all 0.15s ease;
+			flex: none;
+		}
+
+		.cip-copy:hover {
+			color: var(--cip-accent);
+			border-color: var(--cip-accent);
+			background: var(--cip-accent-soft);
+		}
+
+		.cip-copy:focus-visible {
+			outline: 2px solid var(--cip-accent);
+			outline-offset: 2px;
+		}
+
+		.cip-copy.is-done {
+			color: var(--cip-ok);
+			border-color: rgba(6, 118, 71, 0.45);
+			background: rgba(6, 118, 71, 0.1);
+		}
+
+		.cip-row.is-copied {
+			border-color: rgba(6, 118, 71, 0.5);
+			background: rgba(6, 118, 71, 0.06);
+		}
+
+		.cip-foot-hint {
+			flex: none;
+			margin: 12px 0 0;
+			font-size: 11.5px;
+			line-height: 1.5;
+			color: var(--cip-ink-3);
+		}
+
+		.cip-foot-hint b {
+			color: var(--cip-ink-2);
+			font-weight: 650;
+		}
+
+		/* 复用弹窗原有的关闭按钮，仅在本模式下换成设计稿的主按钮形态 */
+		#authTokenHelpModal[data-mode="customIPs"] .btn-close-modal {
+			margin-top: 14px;
+			align-self: flex-end;
+			height: 34px;
+			padding: 0 20px;
+			border: 0;
+			border-radius: 9px;
+			background: #2563eb;
+			color: #fff;
+			font-size: 12.5px;
+			font-weight: 650;
+			box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
+			transition: all 0.15s ease;
+		}
+
+		#authTokenHelpModal[data-mode="customIPs"] .btn-close-modal:hover {
+			background: #1d4ed8;
+			transform: translateY(-1px);
+		}
+
+		/* 641–900：单栏堆叠 */
+		@media (max-width: 900px) {
+			.cip-body {
+				grid-template-columns: minmax(0, 1fr);
+				gap: 16px;
+			}
+
+			.cip-grp-d {
+				display: none;
+			}
+		}
+
+		/* ≤640：底部抽屉 + 分段切换 */
+		@media (max-width: 640px) {
+			#authTokenHelpModal[data-mode="customIPs"] .auth-help-modal {
+				position: fixed;
+				left: 0;
+				right: 0;
+				bottom: 0;
+				width: 100%;
+				max-width: none;
+				/* 固定高度：两个分段（示例/填写规则）内容高度不同，
+				   若按内容自适应会导致抽屉高度与关闭按钮位置不一致（切换时跳动） */
+				height: 92vh;
+				padding: 14px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+				border-radius: 18px 18px 0 0;
+				border-bottom: 0;
+			}
+
+			#authTokenHelpModal[data-mode="customIPs"] .auth-help-title {
+				font-size: 15.5px;
+				margin-bottom: 4px;
+			}
+
+			#authTokenHelpModal[data-mode="customIPs"] .modal-close {
+				top: 10px;
+				right: 10px;
+			}
+
+			.cip-sub {
+				margin-bottom: 10px;
+				font-size: 12px;
+				line-height: 1.55;
+				display: -webkit-box;
+				-webkit-line-clamp: 2;
+				-webkit-box-orient: vertical;
+				overflow: hidden;
+			}
+
+			.cip-seg {
+				display: flex;
+				gap: 3px;
+				margin: 0 0 12px;
+				padding: 3px;
+				background: var(--cip-surface);
+				border: 1px solid var(--cip-line);
+				border-radius: 11px;
+				flex: none;
+			}
+
+			.cip-seg-btn {
+				flex: 1;
+				height: 34px;
+				border: 0;
+				border-radius: 8px;
+				background: transparent;
+				color: var(--cip-ink-3);
+				font-family: inherit;
+				font-size: 12.5px;
+				font-weight: 650;
+				cursor: pointer;
+				transition: background 0.18s ease, color 0.18s ease;
+			}
+
+			.cip-seg-btn.is-on {
+				background: #fff;
+				color: var(--cip-ink);
+				box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14), 0 0 0 1px var(--cip-line);
+			}
+
+			html.dark-mode .cip-seg-btn.is-on {
+				background: #2a2e36;
+			}
+
+			/* 分段只切内容，不做整页滚动 */
+			#authTokenCustomIPsSection[data-cip-tab="examples"] .cip-col-left,
+			#authTokenCustomIPsSection[data-cip-tab="rules"] .cip-col-right {
+				display: none;
+			}
+
+			.cip-body {
+				display: block;
+				padding: 0;
+			}
+
+			.cip-grp-head {
+				position: sticky;
+				top: 0;
+				z-index: 3;
+				padding: 6px 0;
+				background: var(--bg-secondary);
+			}
+
+			.cip-row {
+				grid-template-columns: minmax(0, 1fr) auto;
+				grid-template-areas: "chip copy" "code code";
+				row-gap: 7px;
+				padding: 9px 9px 10px;
+				border-radius: 11px;
+				cursor: pointer;
+			}
+
+			.cip-chip {
+				grid-area: chip;
+				justify-self: start;
+				padding: 3px 7px;
+			}
+
+			.cip-copy {
+				grid-area: copy;
+				height: 28px;
+				min-width: 56px;
+			}
+
+			.cip-code-wrap {
+				grid-area: code;
+			}
+
+			.cip-code {
+				font-size: 12px;
+				line-height: 1.55;
+			}
+
+			.cip-foot-hint {
+				width: 100%;
+				margin: 10px 0 8px;
+				font-size: 11px;
+			}
+
+			#authTokenHelpModal[data-mode="customIPs"] .btn-close-modal {
+				flex: none;
+				width: 100%;
+				height: 46px;
+				margin-top: 0;
+				border-radius: 12px;
+				font-size: 14.5px;
+			}
 		}
 
 		.auth-help-title {
@@ -8503,17 +9140,14 @@
 		}
 
 		html.dark-mode .inline-hint-btn {
-			background: #334155;
-			border-color: #475569;
-			color: #94a3b8;
-			box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+			border-color: rgba(246, 130, 31, 0.5);
+			background: rgba(246, 130, 31, 0.15);
+			color: #fb923c;
 		}
 
 		html.dark-mode .inline-hint-btn:hover {
-			background: #475569;
-			color: #cbd5e1;
-			border-color: #64748b;
-			box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+			color: #fff;
+			box-shadow: 0 4px 12px rgba(246, 130, 31, 0.4);
 		}
 
 		html.dark-mode .api-optimize-modal {
@@ -15206,19 +15840,20 @@
 		   品牌渐变 #faab41 → #f6821f、品牌文字 #c2410c、浅橙底 #fff7ed、描边 #e5e7eb、
 		   正文 #1f2937、次级 #667085、深色面板 rgba(39,39,39,.95) / 描边 #333 */
 
-		/* ---------- 右下角浮动入口 ---------- */
-		/* 仅在节点配置数据拉取成功后出现：display:none → .show
+		/* ---------- 右下角浮动入口（双功能：配置向导 + 常见问题） ---------- */
+		/* 结构：.nw-fabwrap（负责定位） > [ .nw-fab-menu（绝对定位，不占布局）, .nw-fab（负责视觉） ]
+		   拖拽 / 位置记忆 / 边界钳制的目标都是 wrap，按钮只画外观（详见文件末尾的新增样式块）。
+		   仅在任一份数据拉取成功后出现：display:none → .show
 		   任何尺寸测量都必须发生在 .show 之后（display:none 时量不到） */
 		.nw-fab {
-			position: fixed;
-			right: 24px;
-			bottom: 24px;
-			z-index: 900000;
-			display: none;
+			position: relative;
+			display: flex;
+			width: 100%;
 			align-items: center;
-			gap: 10px;
+			/* 11 而不是 9：右下角徽标会外溢 3px，再留 8px 才不会贴住副标题 */
+			gap: 11px;
 			height: 52px;
-			padding: 8px 12px 8px 8px;
+			padding: 7px 11px 7px 7px;
 			border: 0;
 			border-radius: 16px;
 			background: linear-gradient(135deg, #faab41 0, #f6821f 100%);
@@ -15248,12 +15883,32 @@
 			background: linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 46%);
 		}
 
-		.nw-fab.show {
-			display: inline-flex;
+		/* 入场动画挂在按钮上（wrap 只做 display 切换）：
+		   放在这里而不是文件末尾，是为了让后面的 .nw-fabwrap.is-dragging 规则能盖掉它 */
+		.nw-fabwrap.show .nw-fab {
 			animation: nwFabIn .32s cubic-bezier(.22, 1, .36, 1) both;
 		}
 
+		/* 图标球右下角的问号徽标：暗示这里不止一个功能（唯一的「附加信息」，不再画拖拽把手） */
+		.nw-fab-badge {
+			position: absolute;
+			right: -3px;
+			bottom: -3px;
+			z-index: 1;
+			width: 15px;
+			height: 15px;
+			border-radius: 50%;
+			background: #fff;
+			color: #f6821f;
+			font-size: 10px;
+			font-weight: 900;
+			line-height: 15px;
+			text-align: center;
+			box-shadow: 0 2px 5px rgba(16, 24, 40, .22);
+		}
+
 		.nw-fab-orb {
+			position: relative;
 			width: 36px;
 			height: 36px;
 			flex: 0 0 36px;
@@ -15276,50 +15931,76 @@
 
 		.nw-fab-txt {
 			display: grid;
-			gap: 2px;
+			gap: 3px;
+			flex: 1 1 auto;
+			min-width: 0;
 			text-align: left;
-			line-height: 1.25;
+			line-height: 1.2;
 		}
 
 		.nw-fab-txt b {
 			font-size: 13px;
 			font-weight: 700;
-			letter-spacing: .2px;
+			letter-spacing: .3px;
 		}
 
+		/* 主次靠字重和字号区分，不靠压透明度：11px 再降到 80% 白，橙底上就看不清了 */
 		.nw-fab-txt i {
 			font-style: normal;
-			font-size: 10.5px;
-			font-weight: 600;
-			color: rgba(255, 255, 255, .9);
-			letter-spacing: .2px;
+			font-size: 11px;
+			font-weight: 500;
+			color: rgba(255, 255, 255, .92);
+			letter-spacing: .3px;
 		}
 
-		/* 2 × 3 拖拽把手：把「能拖」这件事在界面上显示出来 */
-		.nw-fab-grip {
+		/* 内容区与操作区之间的发丝线：右侧的箭头才像「控件」而不是漂浮物 */
+		.nw-fab-sep {
+			flex: 0 0 1px;
+			width: 1px;
+			height: 20px;
+			border-radius: 1px;
+			background: rgba(255, 255, 255, .22);
+			margin: 0 1px;
+		}
+
+		.nw-fab-caret {
 			display: grid;
-			grid-template-columns: repeat(2, 2.5px);
-			grid-auto-rows: 2.5px;
-			gap: 2.5px;
-			margin-left: 2px;
-			opacity: .5;
-			transition: opacity .2s cubic-bezier(.22, 1, .36, 1);
+			place-items: center;
+			width: 15px;
+			height: 15px;
+			flex: 0 0 15px;
+			opacity: .82;
+			transition: transform .22s cubic-bezier(.22, 1, .36, 1), opacity .18s;
 		}
 
-		.nw-fab-grip i {
+		.nw-fab:hover .nw-fab-caret {
+			opacity: 1;
+		}
+
+		.nw-fab-caret svg {
 			display: block;
-			background: #fff;
-			border-radius: 50%;
+			width: 15px;
+			height: 15px;
+			fill: none;
+			stroke: currentColor;
+			stroke-width: 2.2;
+			stroke-linecap: round;
+			stroke-linejoin: round;
+		}
+
+		/* 展开时箭头翻上来（180°），与菜单的展开方向一致 */
+		.nw-fabwrap.is-open .nw-fab-caret {
+			transform: rotate(180deg);
+		}
+
+		.nw-fabwrap.is-open .nw-fab {
+			transform: translateY(-1px);
+			box-shadow: 0 18px 38px rgba(246, 130, 31, .42), 0 3px 8px rgba(16, 24, 40, .16);
 		}
 
 		.nw-fab:hover {
 			transform: translateY(-2px);
 			box-shadow: 0 16px 34px rgba(246, 130, 31, .46), 0 3px 8px rgba(16, 24, 40, .16);
-		}
-
-		.nw-fab:hover .nw-fab-grip,
-		.nw-fab.is-dragging .nw-fab-grip {
-			opacity: .95;
 		}
 
 		.nw-fab:active {
@@ -15331,10 +16012,14 @@
 			box-shadow: 0 0 0 3px #fff, 0 0 0 6px rgba(246, 130, 31, .55), 0 12px 28px rgba(246, 130, 31, .34);
 		}
 
-		/* 拖拽态：位置改由 inline left/top 接管，这里的 transform 只做视觉放大。
-		   animation:none 是必需的：.show 的 nwFabIn 带 fill-mode:both，动画层优先级高于普通声明，
-		   不清掉的话 scale 会被动画残留的 transform 覆盖 */
-		.nw-fab.is-dragging {
+		/* 拖拽态：位置改由 wrap 的 inline left/top 接管，这里的 transform 只做视觉放大。
+		   animation:none 是必需的：.nw-fabwrap.show .nw-fab 的 nwFabIn 带 fill-mode:both，
+		   动画层优先级高于普通声明，不清掉的话 scale 会被动画残留的 transform 覆盖 */
+		.nw-fabwrap.is-dragging {
+			cursor: grabbing;
+		}
+
+		.nw-fabwrap.is-dragging .nw-fab {
 			transform: scale(1.035);
 			box-shadow: 0 20px 40px rgba(246, 130, 31, .5);
 			cursor: grabbing;
@@ -15343,14 +16028,13 @@
 		}
 
 		/* 拖拽中不要叠加 hover 的 translateY 位移 */
-		.nw-fab.is-dragging:hover {
+		.nw-fabwrap.is-dragging .nw-fab:hover {
 			transform: scale(1.035);
 		}
 
-		/* 越界自愈：240ms 滑回默认右下角（clampFabToViewport 临时加上这个类） */
-		.nw-fab.is-snapping {
-			transition: left .24s cubic-bezier(.22, 1, .36, 1), top .24s cubic-bezier(.22, 1, .36, 1),
-				box-shadow .2s cubic-bezier(.22, 1, .36, 1);
+		/* 越界自愈：240ms 滑回默认右下角（clampFabToViewport 临时把类加在 wrap 上） */
+		.nw-fabwrap.is-snapping {
+			transition: left .24s cubic-bezier(.22, 1, .36, 1), top .24s cubic-bezier(.22, 1, .36, 1);
 		}
 
 		@keyframes nwFabIn {
@@ -16814,10 +17498,9 @@
 
 		/* ---------- 窄屏 ---------- */
 		@media (max-width: 640px) {
-			/* FAB 收成 44px 圆形：视觉 44，命中区靠 ::before 外扩到 52 */
+			/* FAB 收成 44px 圆形：视觉 44，命中区靠 ::before 外扩到 52。
+			   right/bottom 的定位现在属于 .nw-fabwrap（见文件末尾的窄屏块） */
 			.nw-fab {
-				right: 14px;
-				bottom: calc(14px + env(safe-area-inset-bottom, 0px));
 				width: 44px;
 				height: 44px;
 				padding: 0;
@@ -16847,8 +17530,10 @@
 				height: 20px;
 			}
 
+			/* 圆形入口只留指南针 + 问号徽标 */
 			.nw-fab-txt,
-			.nw-fab-grip {
+			.nw-fab-sep,
+			.nw-fab-caret {
 				display: none;
 			}
 
@@ -16935,8 +17620,10 @@
 
 		@media (prefers-reduced-motion: reduce) {
 			.nw-fab,
-			.nw-fab-grip,
-			.nw-fab.is-snapping,
+			.nw-fab-caret,
+			.nw-fabwrap,
+			.nw-fab-menu,
+			.nw-fab-item,
 			.nw-shell,
 			.nw-confirm,
 			.nw-prog i,
@@ -16956,10 +17643,881 @@
 			}
 
 			/* 入场 / 弹窗 / 微光动效整体降级；加载转圈是状态指示，保留 */
-			.nw-fab.show,
+			.nw-fabwrap.show .nw-fab,
 			.nw-shell,
 			.nw-confirm,
 			.nw-sk::after {
+				animation: none !important;
+			}
+		}
+
+		/* ==================== 双功能悬浮入口 + 常见问题汇总 ==================== */
+		/* 设计源：admin/_design/faq-wizard-redesign.html
+		   - 入口：.nw-fabwrap（负责定位 / 拖拽 / 位置记忆）> [ .nw-fab-menu（绝对定位，不占布局）, .nw-fab（负责视觉） ]
+		   - 弹窗：沿用 nw-shell / nw-head / nw-mark / nw-body / nw-foot / nw-btn，新增类前缀 qa-*
+		   - 颜色 token 只收敛在本组件内（--hc-*），不写进 :root，避免污染页面其它模块 */
+
+		.nw-fabwrap,
+		#edtFaqModal {
+			--hc-brand-1: #faab41;
+			--hc-brand-2: #f6821f;
+			--hc-brand-ink: #c2410c;
+			--hc-brand-soft: #fff7ed;
+			--hc-brand-line: #fed7aa;
+			--hc-surface: #fff;
+			--hc-surface-2: #f8fafc;
+			--hc-line: #e5e7eb;
+			--hc-line-2: #eef2f6;
+			--hc-ink: #0f172a;
+			--hc-ink-2: #1f2937;
+			--hc-ink-3: #475467;
+			--hc-muted: #667085;
+			--hc-muted-2: #98a2b3;
+			--hc-chip: #f1f5f9;
+		}
+
+		html.dark-mode .nw-fabwrap,
+		html.dark-mode #edtFaqModal {
+			--hc-brand-ink: #fdba74;
+			--hc-brand-soft: rgba(246, 130, 31, .14);
+			--hc-brand-line: rgba(246, 130, 31, .36);
+			--hc-surface: rgba(39, 39, 39, .95);
+			--hc-surface-2: rgba(255, 255, 255, .04);
+			--hc-line: #333;
+			--hc-line-2: #2c2c2c;
+			--hc-ink: #f7f7f7;
+			--hc-ink-2: #e5e5e5;
+			--hc-ink-3: #c3c7cd;
+			--hc-muted: #a0a0a0;
+			--hc-muted-2: #6f6f6f;
+			--hc-chip: rgba(255, 255, 255, .08);
+		}
+
+		/* ---------- 定位容器：拖拽 / 边界钳制 / 位置记忆都作用在它身上 ---------- */
+		.nw-fabwrap {
+			position: fixed;
+			right: 24px;
+			bottom: 24px;
+			z-index: 900000;
+			display: none;
+			width: max-content;
+			/* 按钮宽度由文案决定（约 189），菜单要装下「标题 + 副标题 + 箭头」需要 206，
+			   取 206 让两者同宽，按钮里只留 17px 呼吸位，不会空出一大块 */
+			min-width: 206px;
+			font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+		}
+
+		.nw-fabwrap.show {
+			display: block;
+		}
+
+		/* ---------- 展开后的两条去路（绝对定位在按钮上方，不占布局） ---------- */
+		/* 显隐做在容器上，条目只做位移：这样即使过渡被浏览器禁用，条目也不会停在 opacity:0 */
+		.nw-fab-menu {
+			position: absolute;
+			left: 0;
+			right: 0;
+			bottom: calc(100% + 10px);
+			display: grid;
+			gap: 8px;
+			visibility: hidden;
+			transform: translateY(8px);
+			transition: transform .22s cubic-bezier(.22, 1, .36, 1), visibility 0s linear .22s;
+		}
+
+		.nw-fabwrap.is-open .nw-fab-menu {
+			visibility: visible;
+			transform: none;
+			transition: transform .22s cubic-bezier(.22, 1, .36, 1), visibility 0s;
+		}
+
+		.nw-fab-item {
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			width: 100%;
+			padding: 9px 11px;
+			border: 1px solid var(--hc-line);
+			border-radius: 14px;
+			background: var(--hc-surface);
+			box-shadow: 0 8px 22px rgba(16, 24, 40, .10);
+			font-family: inherit;
+			text-align: left;
+			cursor: pointer;
+			transition: border-color .18s, background .18s, transform .18s cubic-bezier(.22, 1, .36, 1),
+				box-shadow .18s;
+		}
+
+		/* 入场错峰：靠位移而不是透明度，避免"永远不出现"的极端情况 */
+		.nw-fabwrap.is-open .nw-fab-item:nth-child(1) {
+			animation: nwItemIn .26s cubic-bezier(.22, 1, .36, 1) both .02s;
+		}
+
+		.nw-fabwrap.is-open .nw-fab-item:nth-child(2) {
+			animation: nwItemIn .26s cubic-bezier(.22, 1, .36, 1) both .06s;
+		}
+
+		@keyframes nwItemIn {
+			from {
+				transform: translateY(6px);
+			}
+
+			to {
+				transform: none;
+			}
+		}
+
+		.nw-fab-item:hover {
+			border-color: var(--hc-brand-line);
+			background: var(--hc-brand-soft);
+			transform: translateY(-1px);
+		}
+
+		.nw-fab-item:focus-visible {
+			outline: 2px solid var(--hc-brand-2);
+			outline-offset: 2px;
+		}
+
+		/* 数据未就绪：仍然可点（点一下触发重试），只是配色降级并给出说明文案 */
+		.nw-fab-item[aria-disabled="true"] .nw-fab-item-ic {
+			color: var(--hc-muted-2);
+			background: var(--hc-chip);
+			border-color: var(--hc-line);
+		}
+
+		.nw-fab-item[aria-disabled="true"] .nw-fab-item-txt span {
+			color: var(--hc-muted-2);
+		}
+
+		.nw-fab-item-ic {
+			width: 32px;
+			height: 32px;
+			flex: 0 0 32px;
+			border-radius: 10px;
+			display: grid;
+			place-items: center;
+			background: var(--hc-brand-soft);
+			border: 1px solid var(--hc-brand-line);
+			color: var(--hc-brand-ink);
+		}
+
+		.nw-fab-item-ic svg {
+			width: 17px;
+			height: 17px;
+			fill: none;
+			stroke: currentColor;
+			stroke-width: 1.9;
+			stroke-linecap: round;
+			stroke-linejoin: round;
+		}
+
+		.nw-fab-item-txt {
+			min-width: 0;
+			flex: 1;
+		}
+
+		.nw-fab-item-txt b {
+			display: block;
+			font-size: 12.5px;
+			font-weight: 800;
+			color: var(--hc-ink);
+			letter-spacing: .1px;
+		}
+
+		.nw-fab-item-txt span {
+			display: block;
+			margin-top: 2px;
+			font-size: 10.5px;
+			font-weight: 600;
+			color: var(--hc-muted);
+		}
+
+		.nw-fab-item-arrow {
+			flex: 0 0 auto;
+			color: var(--hc-muted-2);
+			display: grid;
+			place-items: center;
+		}
+
+		.nw-fab-item-arrow svg {
+			width: 14px;
+			height: 14px;
+			fill: none;
+			stroke: currentColor;
+			stroke-width: 2.2;
+			stroke-linecap: round;
+			stroke-linejoin: round;
+		}
+
+		/* ==================== 常见问题汇总弹窗 ==================== */
+		/* 容器复用页面既有 .modal-overlay（display:none → .show，z-index 2000000000） */
+		#edtFaqModal {
+			padding: 20px;
+		}
+
+		#edtFaqModal .nw-shell {
+			max-width: 800px;
+		}
+
+		#edtFaqModal .nw-hd-txt h3 {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+		}
+
+		#edtFaqModal .nw-hd-txt h3 em {
+			flex: 0 0 auto;
+			font-style: normal;
+			padding: 2px 7px;
+			border-radius: 6px;
+			background: var(--hc-brand-soft);
+			border: 1px solid var(--hc-brand-line);
+			color: var(--hc-brand-ink);
+			font-size: 10.5px;
+			font-weight: 800;
+			letter-spacing: .3px;
+			font-variant-numeric: tabular-nums;
+		}
+
+		/* 载入 / 失败态还没有条数，别留一个空胶囊在标题后面 */
+		#edtFaqModal .nw-hd-txt h3 em:empty {
+			display: none;
+		}
+
+		#edtFaqModal .nw-foot {
+			padding: 12px 20px;
+		}
+
+		/* ---------- 标签栏（在滚动区外，不随列表滚走） ---------- */
+		.qa-tagbar {
+			position: relative;
+			flex: 0 0 auto;
+			padding: 0 20px 12px;
+			border-bottom: 1px solid var(--hc-line-2);
+			background: var(--hc-surface);
+		}
+
+		.qa-tagscroll {
+			display: flex;
+			gap: 7px;
+			overflow-x: auto;
+			padding: 2px 2px 3px;
+			scrollbar-width: none;
+			-ms-overflow-style: none;
+			scroll-behavior: smooth;
+		}
+
+		.qa-tagscroll::-webkit-scrollbar {
+			display: none;
+		}
+
+		/* 还能往右滚时，右缘渐隐提示"后面还有标签" */
+		.qa-tagbar.can-scroll::after {
+			content: '';
+			position: absolute;
+			top: 0;
+			right: 0;
+			bottom: 12px;
+			width: 36px;
+			pointer-events: none;
+			background: linear-gradient(90deg, transparent, var(--hc-surface) 72%);
+		}
+
+		.qa-chip {
+			flex: 0 0 auto;
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			height: 30px;
+			max-width: 152px;
+			padding: 0 10px;
+			border: 1px solid var(--hc-line);
+			border-radius: 999px;
+			background: transparent;
+			color: var(--hc-ink-3);
+			font-family: inherit;
+			font-size: 12px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: .16s ease;
+			white-space: nowrap;
+		}
+
+		.qa-chip>span {
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		.qa-chip em {
+			font-style: normal;
+			padding: 0 5px;
+			border-radius: 999px;
+			background: var(--hc-chip);
+			color: var(--hc-muted);
+			font-size: 10px;
+			font-weight: 700;
+			font-variant-numeric: tabular-nums;
+		}
+
+		.qa-chip:hover {
+			border-color: var(--hc-brand-line);
+			color: var(--hc-brand-ink);
+			background: var(--hc-brand-soft);
+		}
+
+		/* 选中态用「浅橙底 + 深橙字」而不是渐变白字：
+		   12px 白字压 #f6821f 只有 2.58:1，达不到 AA；浅橙底是 4.88:1 */
+		.qa-chip[aria-pressed="true"] {
+			background: var(--hc-brand-soft);
+			border-color: var(--hc-brand-line);
+			color: var(--hc-brand-ink);
+		}
+
+		.qa-chip[aria-pressed="true"] em {
+			background: rgba(246, 130, 31, .18);
+			color: var(--hc-brand-ink);
+		}
+
+		.qa-chip:focus-visible {
+			outline: 2px solid var(--hc-brand-2);
+			outline-offset: 2px;
+		}
+
+		/* ---------- 正文（唯一滚动区） ---------- */
+		.qa-body {
+			flex: 1 1 auto;
+			min-height: 0;
+			overflow-y: auto;
+			overscroll-behavior: contain;
+			padding: 14px 20px 18px;
+			display: grid;
+			gap: 12px;
+			align-content: start;
+		}
+
+		/* 列表可滚动时底部渐隐，提示「下面还有」 */
+		.qa-body.can-scroll {
+			-webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent);
+			mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent);
+		}
+
+		/* 筛选结果提示行 */
+		.qa-cond {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			font-size: 11.5px;
+			font-weight: 600;
+			color: var(--hc-muted);
+		}
+
+		.qa-cond b {
+			color: var(--hc-ink-2);
+			font-weight: 800;
+		}
+
+		.qa-clear {
+			border: 0;
+			background: transparent;
+			padding: 2px 4px;
+			color: var(--hc-brand-ink);
+			font-family: inherit;
+			font-size: 11.5px;
+			font-weight: 700;
+			cursor: pointer;
+			border-radius: 6px;
+		}
+
+		.qa-clear:hover {
+			background: var(--hc-brand-soft);
+		}
+
+		/* ---------- 问题卡 ---------- */
+		.qa-card {
+			display: grid;
+			gap: 9px;
+			padding: 14px 16px 15px;
+			border: 1px solid var(--hc-line);
+			border-radius: 14px;
+			background: var(--hc-surface);
+			transition: border-color .18s ease, box-shadow .18s ease;
+		}
+
+		.qa-card:hover {
+			border-color: var(--hc-brand-line);
+			box-shadow: 0 4px 14px rgba(16, 24, 40, .05);
+		}
+
+		.qa-qrow {
+			display: flex;
+			align-items: flex-start;
+			gap: 9px;
+		}
+
+		.qa-num {
+			flex: 0 0 auto;
+			margin-top: 1px;
+			padding: 2px 7px;
+			border-radius: 7px;
+			background: var(--hc-brand-soft);
+			border: 1px solid var(--hc-brand-line);
+			color: var(--hc-brand-ink);
+			font-size: 10.5px;
+			font-weight: 800;
+			letter-spacing: .3px;
+			font-variant-numeric: tabular-nums;
+		}
+
+		.qa-q {
+			margin: 0;
+			font-size: 14px;
+			font-weight: 700;
+			line-height: 1.62;
+			color: var(--hc-ink);
+			overflow-wrap: anywhere;
+		}
+
+		.qa-tags {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 5px;
+			padding-left: 34px;
+		}
+
+		.qa-tag {
+			padding: 2px 7px;
+			border: 1px solid transparent;
+			border-radius: 6px;
+			background: var(--hc-chip);
+			color: var(--hc-ink-3);
+			font-family: inherit;
+			font-size: 10.5px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: .15s ease;
+		}
+
+		.qa-tag:hover {
+			background: var(--hc-brand-soft);
+			color: var(--hc-brand-ink);
+			border-color: var(--hc-brand-line);
+		}
+
+		.qa-a {
+			display: grid;
+			gap: 8px;
+			padding-left: 34px;
+			color: var(--hc-ink-3);
+			font-size: 13px;
+			line-height: 1.8;
+			overflow-wrap: anywhere;
+		}
+
+		.qa-a p {
+			margin: 0;
+		}
+
+		/* **…** → 品牌橙 + 800：扫读时先抓到动作词 */
+		.qa-a strong {
+			color: var(--hc-brand-ink);
+			font-weight: 800;
+			letter-spacing: .1px;
+		}
+
+		.qa-a code {
+			padding: 1px 5px;
+			border-radius: 5px;
+			background: var(--hc-chip);
+			color: var(--hc-brand-ink);
+			font-family: 'Fira Code', 'Consolas', monospace;
+			font-size: 11.5px;
+		}
+
+		.qa-a a {
+			color: var(--hc-brand-ink);
+			text-decoration: underline;
+			text-underline-offset: 2px;
+		}
+
+		/* 多条答案 = 分步骤，编号比项目符号更能说明"都要做" */
+		.qa-steps {
+			display: grid;
+			gap: 7px;
+		}
+
+		.qa-step {
+			display: flex;
+			align-items: flex-start;
+			gap: 9px;
+		}
+
+		.qa-step b {
+			flex: 0 0 auto;
+			width: 17px;
+			height: 17px;
+			margin-top: 2px;
+			border-radius: 6px;
+			background: var(--hc-brand-soft);
+			border: 1px solid var(--hc-brand-line);
+			color: var(--hc-brand-ink);
+			font-size: 10px;
+			font-weight: 800;
+			line-height: 15px;
+			text-align: center;
+		}
+
+		/* ---------- 详细解析（折叠） ---------- */
+		.qa-exp {
+			margin-left: 34px;
+			padding-top: 9px;
+			border-top: 1px dashed var(--hc-line);
+		}
+
+		.qa-exp-btn {
+			display: flex;
+			align-items: center;
+			gap: 7px;
+			width: 100%;
+			padding: 2px 0;
+			border: 0;
+			background: transparent;
+			color: var(--hc-brand-ink);
+			font-family: inherit;
+			font-size: 12px;
+			font-weight: 700;
+			cursor: pointer;
+			border-radius: 6px;
+		}
+
+		.qa-exp-btn:focus-visible {
+			outline: 2px solid var(--hc-brand-2);
+			outline-offset: 3px;
+		}
+
+		.qa-exp-btn svg.ic {
+			width: 14px;
+			height: 14px;
+			fill: none;
+			stroke: currentColor;
+			stroke-width: 1.9;
+			stroke-linecap: round;
+			stroke-linejoin: round;
+		}
+
+		.qa-exp-btn .arw {
+			margin-left: auto;
+			display: grid;
+			place-items: center;
+			color: var(--hc-muted-2);
+			transition: transform .24s cubic-bezier(.22, 1, .36, 1);
+		}
+
+		.qa-exp-btn .arw svg {
+			width: 14px;
+			height: 14px;
+			fill: none;
+			stroke: currentColor;
+			stroke-width: 2.2;
+			stroke-linecap: round;
+			stroke-linejoin: round;
+		}
+
+		/* 箭头默认朝下，展开后朝上 */
+		.qa-exp.is-open .qa-exp-btn .arw {
+			transform: rotate(180deg);
+		}
+
+		/* 0fr → 1fr：不用 JS 量高度，和向导里 Q3 的展开方式一致 */
+		.qa-exp-panel {
+			display: grid;
+			grid-template-rows: 0fr;
+			transition: grid-template-rows .28s cubic-bezier(.22, 1, .36, 1);
+		}
+
+		.qa-exp.is-open .qa-exp-panel {
+			grid-template-rows: 1fr;
+		}
+
+		.qa-exp-panel>div {
+			overflow: hidden;
+		}
+
+		.qa-exp-body {
+			margin-top: 9px;
+			padding: 11px 13px;
+			border-radius: 11px;
+			background: var(--hc-brand-soft);
+			border: 1px solid var(--hc-brand-line);
+			color: var(--hc-ink-3);
+			font-size: 12.5px;
+			line-height: 1.85;
+			overflow-wrap: anywhere;
+		}
+
+		.qa-exp-body strong {
+			color: var(--hc-brand-ink);
+			font-weight: 800;
+		}
+
+		.qa-exp-body code {
+			padding: 1px 5px;
+			border-radius: 5px;
+			background: var(--hc-chip);
+			color: var(--hc-brand-ink);
+			font-family: 'Fira Code', 'Consolas', monospace;
+			font-size: 11.5px;
+		}
+
+		.qa-exp-body a {
+			color: var(--hc-brand-ink);
+			text-decoration: underline;
+			text-underline-offset: 2px;
+		}
+
+		/* ---------- 空 / 错 / 载入 ---------- */
+		.qa-state {
+			display: grid;
+			justify-items: center;
+			gap: 10px;
+			padding: 34px 20px 40px;
+			text-align: center;
+		}
+
+		.qa-state-ic {
+			width: 46px;
+			height: 46px;
+			border-radius: 14px;
+			display: grid;
+			place-items: center;
+			background: var(--hc-brand-soft);
+			border: 1px solid var(--hc-brand-line);
+			color: var(--hc-brand-ink);
+		}
+
+		.qa-state-ic.is-err {
+			background: rgba(239, 68, 68, .10);
+			border-color: rgba(239, 68, 68, .30);
+			color: #b42318;
+		}
+
+		html.dark-mode .qa-state-ic.is-err {
+			color: #fca5a5;
+		}
+
+		.qa-state-ic svg {
+			width: 22px;
+			height: 22px;
+			fill: none;
+			stroke: currentColor;
+			stroke-width: 1.9;
+			stroke-linecap: round;
+			stroke-linejoin: round;
+		}
+
+		.qa-state h5 {
+			margin: 2px 0 0;
+			font-size: 13.5px;
+			font-weight: 800;
+			color: var(--hc-ink);
+		}
+
+		.qa-state p {
+			margin: 0;
+			max-width: 300px;
+			font-size: 12px;
+			line-height: 1.75;
+			color: var(--hc-muted);
+		}
+
+		.qa-skel {
+			display: grid;
+			gap: 10px;
+			padding: 6px 0;
+		}
+
+		.qa-skel-card {
+			padding: 14px 16px;
+			border-radius: 14px;
+			border: 1px solid var(--hc-line);
+			display: grid;
+			gap: 9px;
+		}
+
+		/* 骨架屏的微光条：类名加 qa- 前缀，避免和页面其它地方的 .sk 撞名 */
+		.qa-sk {
+			position: relative;
+			overflow: hidden;
+			border-radius: 5px;
+			background: var(--hc-chip);
+		}
+
+		.qa-sk::after {
+			content: '';
+			position: absolute;
+			inset: 0;
+			background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55), transparent);
+			animation: qaShim 1.3s infinite;
+		}
+
+		html.dark-mode .qa-sk::after {
+			background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .09), transparent);
+		}
+
+		@keyframes qaShim {
+			from {
+				transform: translateX(-100%)
+			}
+
+			to {
+				transform: translateX(100%)
+			}
+		}
+
+		/* ---------- 宽屏：窗口给够，正文也跟着放大一档 ----------
+		   只加宽不加字号，会显得字更小、行更长；两者一起动才「大气」。
+		   全部用 #edtFaqModal 提权，绝不改公共 .nw-shell —— 那是和向导弹窗共用的。
+		   这一段必须排在上面 .qa-* 的字号规则之后，否则会被覆盖。 */
+		@media (max-width: 899px) {
+			#edtFaqModal .nw-shell {
+				max-width: 620px;
+			}
+		}
+
+		@media (min-width: 900px) {
+			#edtFaqModal .nw-hd-txt h3 {
+				font-size: 17.5px;
+			}
+
+			#edtFaqModal .nw-hd-txt p {
+				font-size: 12.5px;
+			}
+
+			#edtFaqModal .qa-body {
+				padding: 18px 24px 22px;
+				gap: 14px;
+			}
+
+			#edtFaqModal .qa-card {
+				padding: 16px 18px 17px;
+			}
+
+			#edtFaqModal .qa-q {
+				font-size: 15px;
+			}
+
+			#edtFaqModal .qa-a {
+				font-size: 13.5px;
+				line-height: 1.85;
+			}
+
+			#edtFaqModal .qa-exp-body {
+				font-size: 13px;
+			}
+
+			/* 编号徽标跟着字号变大，缩进同步从 34 调到 36，标签 / 答案 / 解析才对得上 */
+			#edtFaqModal .qa-tags,
+			#edtFaqModal .qa-a {
+				padding-left: 36px;
+			}
+
+			#edtFaqModal .qa-exp {
+				margin-left: 36px;
+			}
+		}
+
+		/* ---------- 窄屏：入口收成 44 圆，FAQ 弹窗变底部抽屉 ---------- */
+		@media (max-width: 640px) {
+			.nw-fabwrap {
+				right: 14px;
+				bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+				min-width: 0;
+				width: 44px;
+			}
+
+			/* 菜单贴着入口的右缘向上展开，44px 的圆装不下 218px 的卡片 */
+			.nw-fab-menu {
+				left: auto;
+				right: 0;
+				width: 218px;
+				bottom: calc(100% + 12px);
+			}
+
+			.nw-fab-badge {
+				right: -2px;
+				bottom: -2px;
+				width: 14px;
+				height: 14px;
+				font-size: 9.5px;
+				line-height: 14px;
+			}
+
+			#edtFaqModal {
+				padding: 0;
+				align-items: flex-end;
+			}
+
+			#edtFaqModal .nw-shell {
+				max-width: 100%;
+				max-height: 92%;
+				border-bottom: 0;
+				border-radius: 20px 20px 0 0;
+			}
+
+			#edtFaqModal .nw-head {
+				padding: 14px 14px 10px;
+			}
+
+			#edtFaqModal .qa-tagbar {
+				padding: 0 14px 10px;
+			}
+
+			#edtFaqModal .qa-body {
+				padding: 12px 14px 16px;
+			}
+
+			#edtFaqModal .nw-foot {
+				padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+			}
+
+			.qa-q {
+				font-size: 13px;
+			}
+
+			/* 窄屏没有 34px 缩进的余量，标签 / 答案 / 解析统一归零 */
+			.qa-tags,
+			.qa-a {
+				padding-left: 0;
+			}
+
+			.qa-a {
+				font-size: 12.5px;
+			}
+
+			.qa-exp {
+				margin-left: 0;
+			}
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+
+			.nw-fab-menu,
+			.nw-fab-item,
+			.nw-fab-caret,
+			.qa-card,
+			.qa-chip,
+			.qa-tag,
+			.qa-clear,
+			.qa-exp-panel,
+			.qa-exp-btn .arw,
+			.qa-sk::after {
+				transition-duration: .01ms !important;
+				animation-duration: .01ms !important;
+			}
+
+			.nw-fab-menu,
+			.nw-fab-item,
+			.qa-sk::after {
 				animation: none !important;
 			}
 		}
@@ -17178,8 +18736,14 @@
 				<div class="form-group">
 					<div class="label-with-hint">
 						<label for="subLink">自适应订阅</label>
-						<button type="button" class="inline-hint-btn" title="查看订阅鉴权 TOKEN 说明"
-							onclick="showAuthTokenHelpModal('token')" aria-label="查看订阅鉴权 TOKEN 说明">!</button>
+						<button type="button" class="inline-hint-btn"
+							onclick="showAuthTokenHelpModal('token')" aria-label="查看订阅鉴权 TOKEN 说明">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+								stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								<circle cx="12" cy="12" r="10" />
+								<path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3" />
+								<line x1="12" y1="17" x2="12" y2="17.01" />
+							</svg>怎么改?</button>
 					</div>
 					<div class="input-wrapper subscription-link-wrapper">
 						<input type="text" id="subLink" title="自适应订阅" readonly>
@@ -17271,8 +18835,14 @@
 					<div id="customIPSection" class="form-group hidden-section">
 						<div class="label-with-hint">
 							<label for="customIPs">自定义优选</label>
-							<button type="button" class="inline-hint-btn" title="查看自定义优选 填写说明"
-								onclick="showAuthTokenHelpModal('customIPs')" aria-label="查看自定义优选 填写说明">!</button>
+							<button type="button" class="inline-hint-btn"
+								onclick="showAuthTokenHelpModal('customIPs')" aria-label="查看自定义优选 填写说明">
+								<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+									stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+									<circle cx="12" cy="12" r="10" />
+									<path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3" />
+									<line x1="12" y1="17" x2="12" y2="17.01" />
+								</svg>怎么填?</button>
 						</div>
 						<div class="line-editor line-editor-wrap" id="subCustomEditor">
 							<div class="gutter" aria-hidden="true">
@@ -17283,7 +18853,7 @@
 									<div class="shade-line"></div>
 								</div>
 								<pre class="line-highlight" aria-hidden="true"></pre>
-								<textarea id="customIPs" title="自定义优选地址" wrap="soft" placeholder="www.visa.cn#优选域名
+								<textarea id="customIPs" title="自定义优选地址" wrap="soft" placeholder="cf.090227.xyz#优选域名
 104.24.0.232:8443#优选IPv4
 [2606:4700::]:2053#优选IPv6" onchange="markModified('sub')"></textarea>
 							</div>
@@ -17350,8 +18920,14 @@
 					<div class="form-group">
 						<div class="label-with-hint">
 							<label for="nodeUUID">UUID</label>
-							<button type="button" class="inline-hint-btn" title="查看 UUID 说明"
-								onclick="showAuthTokenHelpModal('uuid')" aria-label="查看 UUID 说明">!</button>
+							<button type="button" class="inline-hint-btn"
+								onclick="showAuthTokenHelpModal('uuid')" aria-label="查看 UUID 说明">
+								<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+									stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+									<circle cx="12" cy="12" r="10" />
+									<path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3" />
+									<line x1="12" y1="17" x2="12" y2="17.01" />
+								</svg>怎么改?</button>
 						</div>
 						<input type="text" id="nodeUUID" title="用于节点验证的UUID 仅可通过 'UUID'环境变量 进行修改" readonly>
 					</div>
@@ -24624,41 +26200,191 @@
 				</div>
 
 				<!-- 自定义优选 填写说明 -->
-				<div id="authTokenCustomIPsSection" style="display: none;">
-					<div class="auth-help-summary auth-help-summary-warning">
-						<strong>提示：</strong>一行写一条，地址后可加 <b>#备注</b>。优选IPv6 写成 <b>[2606:4700::]:2053</b>，优选域名/IP 端口不写默认
-						<b>443</b>。
+				<div id="authTokenCustomIPsSection" style="display: none;" data-cip-tab="examples">
+					<p class="cip-sub">一行填一条，可加 <b>#备注</b> 标注来源。支持域名、IPv4 / IPv6、TXT 列表地址、订阅生成器和整条节点链接。</p>
+
+					<div class="cip-seg" role="tablist" aria-label="内容切换">
+						<button type="button" class="cip-seg-btn is-on" role="tab" aria-selected="true"
+							data-cip-tab="examples">示例</button>
+						<button type="button" class="cip-seg-btn" role="tab" aria-selected="false"
+							data-cip-tab="rules">填写规则</button>
 					</div>
 
-					<div class="auth-help-section-title" style="margin-top: 20px;">📚 优选节点 案例</div>
-					<div class="auth-example-list">
-						<div class="auth-example-item">
-							<h4>优选域名 / IP</h4>
-							<pre>www.visa.cn#优选域名
-104.24.0.232:8443#优选IPv4
-[2606:4700::]:2053#优选IPv6</pre>
+					<div class="cip-body">
+						<!-- 左：规则 -->
+						<div class="cip-col-left">
+							<div class="cip-panel">
+								<p class="cip-panel-t">填写规则</p>
+
+								<div class="cip-rule">
+									<span class="cip-rule-n">1</span>
+									<div>
+										<div class="cip-rule-b">一行一条</div>
+										<div class="cip-rule-d">空行、以及以 <code>#</code> 开头的整行会被忽略，可以当注释用。</div>
+									</div>
+								</div>
+
+								<div class="cip-rule">
+									<span class="cip-rule-n">2</span>
+									<div>
+										<div class="cip-rule-b">井号后面是备注</div>
+										<div class="cip-rule-d">从 <code>#</code> 到行尾都算备注，不参与解析，会当成节点名显示。</div>
+									</div>
+								</div>
+
+								<div class="cip-rule">
+									<span class="cip-rule-n">3</span>
+									<div>
+										<div class="cip-rule-b">IPv6 要加方括号</div>
+										<div class="cip-rule-d">写成 <code>[2606:4700::]:2053</code>，不加方括号会解析失败。</div>
+									</div>
+								</div>
+
+								<div class="cip-rule">
+									<span class="cip-rule-n">4</span>
+									<div>
+										<div class="cip-rule-b">端口不写默认 443</div>
+										<div class="cip-rule-d">域名和 IP 都可以省略端口，只有非 443 时才需要写。</div>
+									</div>
+								</div>
+							</div>
+
+							<div class="cip-panel">
+								<p class="cip-panel-t">一行拆开看</p>
+								<div class="cip-syn" aria-label="语法结构示意">
+									<span class="cip-s-host">104.24.0.232</span><span class="cip-s-sep">:</span><span
+										class="cip-s-port">8443</span><span class="cip-s-sep">#</span><span
+										class="cip-s-note">优选IPv4</span>
+								</div>
+								<div class="cip-syn-cap">
+									<span><i style="background: var(--cip-tok-host)"></i>地址（必填）</span>
+									<span><i style="background: var(--cip-tok-port)"></i>端口（可省）</span>
+									<span><i style="background: var(--cip-tok-note)"></i>备注（可省）</span>
+								</div>
+
+								<div class="cip-legend">
+									<div class="cip-lg">
+										<i style="background: var(--cip-tok-host)"></i><b>域名 / IP</b>
+										<span>也可以用 <code>sub://</code> 订阅生成器</span>
+									</div>
+									<div class="cip-lg">
+										<i style="background: var(--cip-tok-port)"></i><b>端口</b>
+										<span>省略即 443，范围 1–65535</span>
+									</div>
+									<div class="cip-lg">
+										<i style="background: var(--cip-tok-note)"></i><b>#备注</b>
+										<span>纯文字，随便写，不会报错</span>
+									</div>
+								</div>
+							</div>
 						</div>
-						<div class="auth-example-item">
-							<h4>优选域名 / IP API</h4>
-							<pre>https://raw.githubusercontent.com/cmliu/WorkerVless2sub/main/addressesapi.txt#优选IP_API</pre>
-						</div>
-						<div class="auth-example-item">
-							<h4>优选订阅生成器</h4>
-							<pre>sub://sub.cmliussss.net#CM优选订阅</pre>
+
+						<!-- 右：可复制示例 -->
+						<div class="cip-col-right">
+							<section>
+								<div class="cip-grp-head">
+									<span class="cip-grp-t">优选域名/IP</span>
+									<span class="cip-grp-n">3</span>
+									<span class="cip-grp-d">最常用，直接给域名或 IP</span>
+								</div>
+								<div class="cip-rows">
+									<div class="cip-row">
+										<span class="cip-chip is-host">域名</span>
+										<div class="cip-code-wrap">
+											<code class="cip-code"><span
+													class="cip-addr">cf.090227.xyz</span><span
+													class="cip-t-n">#优选域名</span></code>
+										</div>
+										<button type="button" class="cip-copy"
+											data-copy="cf.090227.xyz#优选域名">复制</button>
+									</div>
+									<div class="cip-row">
+										<span class="cip-chip is-port">IPv4</span>
+										<div class="cip-code-wrap">
+											<code class="cip-code"><span class="cip-addr">104.24.0.232<span
+														class="cip-t-p">:8443</span></span><span
+													class="cip-t-n">#优选IPv4</span></code>
+										</div>
+										<button type="button" class="cip-copy"
+											data-copy="104.24.0.232:8443#优选IPv4">复制</button>
+									</div>
+									<div class="cip-row">
+										<span class="cip-chip is-port">IPv6</span>
+										<div class="cip-code-wrap">
+											<code class="cip-code"><span class="cip-addr"><span
+														class="cip-t-h">[2606:4700::]</span><span
+														class="cip-t-p">:2053</span></span><span
+													class="cip-t-n">#优选IPv6</span></code>
+										</div>
+										<button type="button" class="cip-copy"
+											data-copy="[2606:4700::]:2053#优选IPv6">复制</button>
+									</div>
+								</div>
+							</section>
+
+							<section>
+								<div class="cip-grp-head">
+									<span class="cip-grp-t">优选接口</span>
+									<span class="cip-grp-n">2</span>
+									<span class="cip-grp-d">从外部列表动态取，可随时更新</span>
+								</div>
+								<div class="cip-rows">
+									<div class="cip-row">
+										<span class="cip-chip">API</span>
+										<div class="cip-code-wrap">
+											<code class="cip-code"><span
+													class="cip-addr">https://raw.githubusercontent.com/cmliu/WorkerVless2sub/main/addressesapi.txt</span><span
+													class="cip-t-n">#优选IP_API</span></code>
+										</div>
+										<button type="button" class="cip-copy"
+											data-copy="https://raw.githubusercontent.com/cmliu/WorkerVless2sub/main/addressesapi.txt#优选IP_API">复制</button>
+									</div>
+									<div class="cip-row">
+										<span class="cip-chip">订阅器</span>
+										<div class="cip-code-wrap">
+											<code class="cip-code"><span class="cip-addr"><span
+														class="cip-t-h">sub://</span>sub.cmliussss.net</span><span
+													class="cip-t-n">#CM优选订阅</span></code>
+										</div>
+										<button type="button" class="cip-copy"
+											data-copy="sub://sub.cmliussss.net#CM优选订阅">复制</button>
+									</div>
+								</div>
+							</section>
+
+							<section>
+								<div class="cip-grp-head">
+									<span class="cip-grp-t">汇聚订阅</span>
+									<span class="cip-grp-n">2</span>
+									<span class="cip-grp-d">把整份订阅或单条节点并进来</span>
+								</div>
+								<div class="cip-rows">
+									<div class="cip-row">
+										<span class="cip-chip">机场订阅</span>
+										<div class="cip-code-wrap">
+											<code class="cip-code"><span
+													class="cip-addr">https://69yun69.net/auth/register?code=RSuNkt</span><span
+													class="cip-t-n">#69云机场</span></code>
+										</div>
+										<button type="button" class="cip-copy"
+											data-copy="https://69yun69.net/auth/register?code=RSuNkt#69云机场">复制</button>
+									</div>
+									<div class="cip-row">
+										<span class="cip-chip">自建节点</span>
+										<div class="cip-code-wrap">
+											<code class="cip-code"><span class="cip-addr"><span
+														class="cip-t-h">vless://</span>7b102311-43fd-4e8f-977e-8090623c101d@edt-pages.github.io:443?security=tls&amp;type=ws&amp;host=edt-pages.github.io&amp;path=%2F</span><span
+													class="cip-t-n">#edgetunnel</span></code>
+										</div>
+										<button type="button" class="cip-copy"
+											data-copy="vless://7b102311-43fd-4e8f-977e-8090623c101d@edt-pages.github.io:443?security=tls&type=ws&host=edt-pages.github.io&path=%2F#edgetunnel">复制</button>
+									</div>
+								</div>
+							</section>
 						</div>
 					</div>
 
-					<div class="auth-help-section-title" style="margin-top: 20px;">🔗 汇聚订阅 案例</div>
-					<div class="auth-example-list">
-						<div class="auth-example-item">
-							<h4>汇聚机场订阅</h4>
-							<pre>https://69yun69.net/auth/register?code=RSuNkt#69云机场</pre>
-						</div>
-						<div class="auth-example-item">
-							<h4>汇聚现成节点</h4>
-							<pre>vless://7b102311-43fd-4e8f-977e-8090623c101d@edt-pages.github.io:443?security=tls&type=ws&host=edt-pages.github.io&path=%2F#edgetunnel</pre>
-						</div>
-					</div>
+					<p class="cip-foot-hint">💡 不知道从哪写起？先只留一条 <b>cf.090227.xyz#优选域名</b>，能用之后再逐条加。</p>
 				</div>
 			</div>
 			<button type="button" class="btn btn-primary btn-close-modal" onclick="closeAuthTokenHelpModal()"
@@ -25158,22 +26884,75 @@
 		</div>
 	</div>
 
-	<!-- 节点配置向导：右下角浮动入口（节点配置数据拉取成功后显示；可拖动定位） -->
-	<button type="button" class="nw-fab" id="nodeConfigFab" aria-label="节点配置向导（可拖动）" aria-haspopup="dialog"
-		aria-expanded="false" title="节点配置向导（可拖动）">
-		<span class="nw-fab-orb" aria-hidden="true">
-			<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-				<circle cx="12" cy="12" r="8.6"></circle>
-				<path d="M15.65 8.35 13.82 13.82 10.18 10.18z" fill="currentColor" stroke="currentColor" stroke-width=".5"></path>
-				<path d="M8.35 15.65 13.82 13.82 10.18 10.18z" fill="currentColor" stroke="currentColor" stroke-width=".5" opacity=".42"></path>
-			</svg>
-		</span>
-		<span class="nw-fab-txt">
-			<b>节点配置向导</b>
-			<i>按部署情况匹配模板</i>
-		</span>
-		<span class="nw-fab-grip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
-	</button>
+	<!-- 帮助中心：右下角浮动入口（配置向导 + 常见问题，任一份数据拉取成功后显示；可拖动定位）
+	     结构：.nw-fabwrap 负责定位（拖拽 / 位置记忆 / 边界钳制都作用于它）
+	           > .nw-fab（只负责视觉）
+	           > .nw-fab-menu（绝对定位在按钮上方，不占布局；DOM 上排在按钮之后，Tab 顺序 = 视觉顺序） -->
+	<div class="nw-fabwrap" id="helpFabWrap">
+		<button type="button" class="nw-fab" id="nodeConfigFab" aria-haspopup="true" aria-expanded="false"
+			aria-controls="helpFabMenu" aria-label="配置向导与帮助（可拖动）" title="配置向导与帮助（可拖动）">
+			<span class="nw-fab-orb" aria-hidden="true">
+				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+					<circle cx="12" cy="12" r="8.6"></circle>
+					<path d="M15.65 8.35 13.82 13.82 10.18 10.18z" fill="currentColor" stroke="currentColor" stroke-width=".5"></path>
+					<path d="M8.35 15.65 13.82 13.82 10.18 10.18z" fill="currentColor" stroke="currentColor" stroke-width=".5" opacity=".42"></path>
+				</svg>
+				<span class="nw-fab-badge" aria-hidden="true">?</span>
+			</span>
+			<span class="nw-fab-txt">
+				<b>配置向导与帮助</b>
+				<i>配置匹配 · 问题排查</i>
+			</span>
+			<span class="nw-fab-sep" aria-hidden="true"></span>
+			<span class="nw-fab-caret" aria-hidden="true">
+				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+					<path d="M6 15l6-6 6 6"></path>
+				</svg>
+			</span>
+		</button>
+
+		<!-- 菜单放在按钮之后：Tab 顺序才和视觉顺序一致（按钮 → 条目1 → 条目2）。
+		     它本身是 position:absolute 且贴按钮顶部，DOM 顺序不影响渲染位置 -->
+		<div class="nw-fab-menu" id="helpFabMenu">
+			<button type="button" class="nw-fab-item" id="helpWizardEntry" aria-disabled="true">
+				<span class="nw-fab-item-ic" aria-hidden="true">
+					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+						<circle cx="12" cy="12" r="8.6"></circle>
+						<path d="M15.65 8.35 13.82 13.82 10.18 10.18z" fill="currentColor" stroke="currentColor" stroke-width=".5"></path>
+						<path d="M8.35 15.65 13.82 13.82 10.18 10.18z" fill="currentColor" stroke="currentColor" stroke-width=".5" opacity=".42"></path>
+					</svg>
+				</span>
+				<span class="nw-fab-item-txt">
+					<b>节点配置向导</b>
+					<span id="helpWizardEntrySub">正在加载…</span>
+				</span>
+				<span class="nw-fab-item-arrow" aria-hidden="true">
+					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+						<path d="M9 6l6 6-6 6"></path>
+					</svg>
+				</span>
+			</button>
+			<button type="button" class="nw-fab-item" id="helpFaqEntry" aria-disabled="true">
+				<span class="nw-fab-item-ic" aria-hidden="true">
+					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+						<circle cx="5.2" cy="7" r="1.15"></circle>
+						<circle cx="5.2" cy="12" r="1.15"></circle>
+						<circle cx="5.2" cy="17" r="1.15"></circle>
+						<path d="M9.2 7h10M9.2 12h7M9.2 17h4.6"></path>
+					</svg>
+				</span>
+				<span class="nw-fab-item-txt">
+					<b>常见问题汇总</b>
+					<span id="helpFaqEntrySub">正在加载…</span>
+				</span>
+				<span class="nw-fab-item-arrow" aria-hidden="true">
+					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+						<path d="M9 6l6 6-6 6"></path>
+					</svg>
+				</span>
+			</button>
+		</div>
+	</div>
 
 	<!-- 节点配置向导弹窗：头部 / 进度条 / 正文（唯一滚动区）/ 底部操作栏 -->
 	<div class="modal-overlay" id="nodeConfigWizardModal" onclick="closeNodeConfigWizard(event)">
@@ -25346,6 +27125,38 @@
 				<button type="button" class="nw-btn nw-btn-primary" id="ncfgConfirmBtn"
 					onclick="confirmNodeConfigSwitch()">确认切换</button>
 			</div>
+		</div>
+	</div>
+
+	<!-- 常见问题汇总弹窗：标签栏在滚动区外，正文 .qa-body 是唯一滚动区；底部只保留「关闭」 -->
+	<div class="modal-overlay" id="edtFaqModal" onclick="closeFaq(event)">
+		<div class="nw-shell" role="dialog" aria-modal="true" aria-labelledby="qaTitle"
+			onclick="event.stopPropagation()">
+			<header class="nw-head">
+				<span class="nw-mark" aria-hidden="true">
+					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+						<path d="M20.5 12.4c0 4-3.8 7.1-8.5 7.1-1 0-2-.1-2.9-.4L4 20.5l1.5-3.6c-1-1.1-1.6-2.5-1.6-4 0-3.9 3.8-7.1 8.5-7.1s8.1 3.2 8.1 6.6z"></path>
+						<path d="M9.8 9.9a2.3 2.3 0 1 1 3.2 2.1c-.6.3-1 .8-1 1.5v.2"></path>
+						<path d="M12 16.1h.01"></path>
+					</svg>
+				</span>
+				<div class="nw-hd-txt">
+					<h3 id="qaTitle">常见问题汇总 <em id="qaCount"></em></h3>
+					<p>点标签快速定位；答案直接读，需要时再展开详细解析。</p>
+				</div>
+				<button type="button" class="nw-x" aria-label="关闭" onclick="closeFaq()">×</button>
+			</header>
+
+			<div class="qa-tagbar" id="qaTagbar">
+				<div class="qa-tagscroll" id="qaTagScroll" role="group" aria-label="按标签筛选问题"></div>
+			</div>
+
+			<div class="qa-body" id="qaBody"></div>
+
+			<footer class="nw-foot">
+				<span class="nw-grow"></span>
+				<button type="button" class="nw-btn nw-btn-ghost" onclick="closeFaq()">关闭</button>
+			</footer>
 		</div>
 	</div>
 
@@ -30301,6 +32112,57 @@
 			document.addEventListener('DOMContentLoaded', initSocialLinkLongPressGuard);
 		} else {
 			initSocialLinkLongPressGuard();
+		}
+
+		// 方案 D：首访引导脉冲 —— 首次访问时给实际可见的 .inline-hint-btn 加脉冲动画（波纹扩散 3 次），
+		// 用户点击任意一处帮助按钮后写入 localStorage 标记，之后每次访问都静默不再脉冲。
+		const HINT_BTN_PULSE_SEEN_KEY = 'hintBtnPulseSeen';
+
+		function markHintBtnPulseSeen() {
+			try {
+				localStorage.setItem(HINT_BTN_PULSE_SEEN_KEY, 'true');
+			} catch (e) {
+				// 隐私模式 / 存储被禁用时静默失败，不影响按钮本身功能
+			}
+		}
+
+		function hasHintBtnPulseBeenSeen() {
+			try {
+				return localStorage.getItem(HINT_BTN_PULSE_SEEN_KEY) === 'true';
+			} catch (e) {
+				// 读不到存储就视为已看过，避免隐私模式下每次访问都脉冲
+				return true;
+			}
+		}
+
+		function initHintBtnPulse() {
+			const hintBtns = document.querySelectorAll('.inline-hint-btn');
+			hintBtns.forEach((btn) => {
+				// 补充 click 监听写标记并移除脉冲（不动按钮已有的 onclick 属性）
+				btn.addEventListener('click', () => {
+					markHintBtnPulseSeen();
+					btn.classList.remove('pulse');
+				});
+			});
+
+			// 已看过 → 永久静默，什么都不做
+			if (hasHintBtnPulseBeenSeen()) return;
+
+			hintBtns.forEach((btn) => {
+				// 只给当时实际可见的按钮加脉冲（hidden-section 内不可见的跳过）
+				if (btn.offsetParent === null) return;
+				btn.classList.add('pulse');
+				const clearPulse = () => btn.classList.remove('pulse');
+				btn.addEventListener('animationend', clearPulse, { once: true });
+				// 兜底：动画事件万一不触发也能按时清掉 pulse 类，不留残留
+				setTimeout(clearPulse, 1600 * 3 + 200);
+			});
+		}
+
+		if (document.readyState === 'loading') {
+			document.addEventListener('DOMContentLoaded', initHintBtnPulse);
+		} else {
+			initHintBtnPulse();
 		}
 
 		function copySubscription(elementId) {
@@ -35341,7 +37203,7 @@
 
 			tokenSection.style.display = displayMode === 'token' ? 'block' : 'none';
 			uuidSection.style.display = displayMode === 'uuid' ? 'block' : 'none';
-			customIPsSection.style.display = displayMode === 'customIPs' ? 'block' : 'none';
+			customIPsSection.style.display = displayMode === 'customIPs' ? 'flex' : 'none';
 
 			if (titleEl) {
 				if (displayMode === 'uuid') {
@@ -35363,6 +37225,93 @@
 			delete modal.dataset.mode;
 			modal.classList.remove('show');
 		}
+
+		// ==================== 自定义优选 填写说明 · 交互（复制 / 分段切换） ====================
+		// 只作用于 #authTokenCustomIPsSection 内部，不触碰 TOKEN / UUID 两个模式的逻辑。
+		(function () {
+			const section = document.getElementById('authTokenCustomIPsSection');
+			if (!section || section.dataset.cipReady === '1') return;
+			section.dataset.cipReady = '1';
+
+			const legacyCopy = (text) => {
+				const ta = document.createElement('textarea');
+				ta.value = text;
+				ta.setAttribute('readonly', '');
+				ta.style.position = 'fixed';
+				ta.style.top = '-1000px';
+				document.body.appendChild(ta);
+				ta.select();
+				let ok = false;
+				try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+				document.body.removeChild(ta);
+				return ok;
+			};
+
+			const doCopy = (btn) => {
+				const text = btn.getAttribute('data-copy') || '';
+				const row = btn.closest('.cip-row');
+				const done = (ok) => {
+					btn.classList.add('is-done');
+					if (row) row.classList.add('is-copied');
+					btn.textContent = ok ? '已复制 ✓' : '请手动复制';
+					setTimeout(() => {
+						btn.classList.remove('is-done');
+						if (row) row.classList.remove('is-copied');
+						btn.textContent = '复制';
+					}, 1600);
+					if (!ok && row) {
+						const code = row.querySelector('.cip-code');
+						if (!code) return;
+						const range = document.createRange();
+						range.selectNodeContents(code);
+						const sel = window.getSelection();
+						sel.removeAllRanges();
+						sel.addRange(range);
+					}
+				};
+				if (navigator.clipboard && navigator.clipboard.writeText) {
+					navigator.clipboard.writeText(text).then(() => done(true), () => done(legacyCopy(text)));
+				} else {
+					done(legacyCopy(text));
+				}
+			};
+
+			const setTab = (name) => {
+				section.setAttribute('data-cip-tab', name);
+				section.querySelectorAll('.cip-seg-btn').forEach((b) => {
+					const on = b.getAttribute('data-cip-tab') === name;
+					b.classList.toggle('is-on', on);
+					b.setAttribute('aria-selected', String(on));
+				});
+			};
+
+			section.setAttribute('data-cip-tab', 'examples');
+
+			section.addEventListener('click', (ev) => {
+				const copyBtn = ev.target.closest('.cip-copy');
+				if (copyBtn) { doCopy(copyBtn); return; }
+
+				const segBtn = ev.target.closest('.cip-seg-btn');
+				if (segBtn) { setTab(segBtn.getAttribute('data-cip-tab')); return; }
+
+				// 窄屏：整张示例卡可点复制
+				if (window.innerWidth <= 640) {
+					const row = ev.target.closest('.cip-row');
+					if (row) {
+						const btn = row.querySelector('.cip-copy');
+						if (btn) doCopy(btn);
+					}
+				}
+			});
+
+			// 单行省略号会截断长链接，挂 title 便于悬停查看完整内容
+			section.querySelectorAll('.cip-copy').forEach((btn) => {
+				const row = btn.closest('.cip-row');
+				const code = row && row.querySelector('.cip-code');
+				const text = btn.getAttribute('data-copy');
+				if (code && text) code.setAttribute('title', text);
+			});
+		})();
 
 		function switchECHTab(tabIndex) {
 			// 切换选项卡按钮状态（同步 active 类与 aria-selected）
@@ -39937,19 +41886,28 @@
 
 		let nodeConfigData = null;
 		let nodeConfigLoadPromise = null;
+		let nodeConfigLoadFailed = false;            // 重试全部失败后置 true，入口菜单据此显示「点击重试」
 		let nodeConfigAnswers = { deploy: '', customDomain: false, grpc: false };
 		let nodeConfigPendingTemplateId = null;
 		let nodeConfigSwitching = false;
 
 		// 页面加载完成后开始拉取；只有拿到合法数据才挂出右下角入口
 		function startNodeConfigLoad(attempt) {
+			if (attempt === 0) {
+				nodeConfigLoadFailed = false;
+				syncHelpEntries();
+			}
 			loadNodeConfigData().then(function (ok) {
 				if (ok) {
-					showNodeConfigFab();
+					nodeConfigLoadFailed = false;
+					showHelpFab();
+					syncHelpEntries();
 					return;
 				}
 				const delay = NODE_CONFIG_RETRY_DELAYS[attempt];
 				if (delay === undefined) {
+					nodeConfigLoadFailed = true;
+					syncHelpEntries();
 					showToast('❌ 节点配置数据加载失败，节点配置向导暂不可用', 'error');
 					return;
 				}
@@ -39980,6 +41938,21 @@
 			})();
 
 			return nodeConfigLoadPromise;
+		}
+
+		// ---------- 帮助中心入口：定位容器 / 按钮 / 菜单 ----------
+		// 定位、拖拽、位置记忆、边界钳制全部作用在 .nw-fabwrap 上；
+		// 按钮 #nodeConfigFab 只负责视觉、指针捕获与尺寸测量（菜单绝对定位，不影响 wrap 的盒子）
+		let helpMenuOpen = false;                    // 展开菜单当前是否打开
+		let helpOutsideClickBound = false;           // 「点外面收起菜单」只绑一次
+		let helpEntriesBound = false;                // 两个菜单项只绑一次
+
+		function getHelpFabWrap() {
+			return document.getElementById('helpFabWrap');
+		}
+
+		function getHelpFabButton() {
+			return document.getElementById('nodeConfigFab');
 		}
 
 		// ---------- 右下角浮动入口：拖拽定位 ----------
@@ -40117,15 +42090,15 @@
 		}
 
 		function applySavedNodeConfigFabPosition() {
-			const fab = document.getElementById('nodeConfigFab');
-			if (!fab) return;
+			const wrap = getHelpFabWrap();
+			if (!wrap) return;
 			const saved = readNodeConfigFabPosition();
 			if (!saved) return;
-			const size = getNodeConfigFabSize(fab);
+			const size = getNodeConfigFabSize(wrap);
 			const viewport = getNodeConfigFabViewport();
 			const left = saved.rx * Math.max(1, viewport.width - size.width);
 			const top = saved.ry * Math.max(1, viewport.height - size.height);
-			setNodeConfigFabPosition(fab, left, top);
+			setNodeConfigFabPosition(wrap, left, top);
 		}
 
 		function cancelNodeConfigFabLongPress() {
@@ -40143,10 +42116,13 @@
 		// 与拖拽态 scale），否则每次点击/拖拽都会把视觉位移当成新位置累积下来
 		function startNodeConfigFabDrag(fab, clientX, clientY) {
 			if (!fab || nodeConfigFabDragging) return;
+			// 位置一律读 wrap 的布局值（菜单绝对定位，wrap 的盒子 == 按钮的盒子）
+			const wrap = getHelpFabWrap();
+			if (!wrap) return;
 
 			nodeConfigFabDragging = true;
-			nodeConfigFabBaseLeft = fab.offsetLeft;
-			nodeConfigFabBaseTop = fab.offsetTop;
+			nodeConfigFabBaseLeft = wrap.offsetLeft;
+			nodeConfigFabBaseTop = wrap.offsetTop;
 			nodeConfigFabOffsetX = clientX - nodeConfigFabBaseLeft;
 			nodeConfigFabOffsetY = clientY - nodeConfigFabBaseTop;
 
@@ -40162,8 +42138,9 @@
 		function handleNodeConfigFabPointerMove(event) {
 			if (nodeConfigFabPointerId === null || event.pointerId !== nodeConfigFabPointerId) return;
 
-			const fab = document.getElementById('nodeConfigFab');
-			if (!fab) return;
+			const fab = getHelpFabButton();
+			const wrap = getHelpFabWrap();
+			if (!fab || !wrap) return;
 
 			const dx = event.clientX - nodeConfigFabStartX;
 			const dy = event.clientY - nodeConfigFabStartY;
@@ -40188,14 +42165,16 @@
 				if (distance <= NODE_CONFIG_FAB_CLICK_MOVE_PX) return;
 				nodeConfigFabMoved = true;
 				nodeConfigFabSuppressClick = true;
+				// 真的要拖了 → 先收起菜单，否则菜单会跟着手指一起抖
+				closeHelpMenu();
 				// 首次真正拖动的这一刻才把 right/bottom 定位固化成 inline left/top：
 				// 否则 right/bottom 会和拖拽坐标打架；纯点击不走到这里，CSS 定位保持原样
-				setNodeConfigFabPosition(fab, nodeConfigFabBaseLeft, nodeConfigFabBaseTop);
-				fab.classList.add('is-dragging');
+				setNodeConfigFabPosition(wrap, nodeConfigFabBaseLeft, nodeConfigFabBaseTop);
+				wrap.classList.add('is-dragging');
 			}
 
 			event.preventDefault();
-			setNodeConfigFabPosition(fab, event.clientX - nodeConfigFabOffsetX, event.clientY - nodeConfigFabOffsetY);
+			setNodeConfigFabPosition(wrap, event.clientX - nodeConfigFabOffsetX, event.clientY - nodeConfigFabOffsetY);
 		}
 
 		function handleNodeConfigFabPointerEnd(event) {
@@ -40207,7 +42186,8 @@
 
 			cancelNodeConfigFabLongPress();
 
-			const fab = document.getElementById('nodeConfigFab');
+			const fab = getHelpFabButton();
+			const wrap = getHelpFabWrap();
 			const wasMoved = nodeConfigFabMoved;
 			const pointerId = nodeConfigFabPointerId;
 
@@ -40216,32 +42196,31 @@
 			nodeConfigFabLongPressFired = false;
 			nodeConfigFabPointerId = null;
 
-			if (fab) {
-				fab.classList.remove('is-dragging');
-				if (pointerId !== null) {
-					try {
-						if (fab.hasPointerCapture && fab.hasPointerCapture(pointerId)) {
-							fab.releasePointerCapture(pointerId);
-						}
-					} catch (error) {
-						console.warn('[节点配置向导] 浮动入口释放指针捕获失败:', error);
+			// is-dragging 挂在 wrap 上；指针捕获仍在按钮上（指针是按钮捕获的）
+			if (wrap) wrap.classList.remove('is-dragging');
+			if (fab && pointerId !== null) {
+				try {
+					if (fab.hasPointerCapture && fab.hasPointerCapture(pointerId)) {
+						fab.releasePointerCapture(pointerId);
 					}
+				} catch (error) {
+					console.warn('[节点配置向导] 浮动入口释放指针捕获失败:', error);
 				}
 			}
 
 			// 只有真的移动过才持久化：普通点击、触摸长按后原地松手都当作"什么都没发生"
 			// （长按未移动时 inline left/top 始终为空，本来也没有位置可存）
-			if (fab && wasMoved) saveNodeConfigFabPosition(fab);
+			if (wrap && wasMoved) saveNodeConfigFabPosition(wrap);
 		}
 
-		// 越界自愈时给 FAB 临时挂上 .is-snapping，让 left/top 的变化走 240ms 过渡（不瞬移）
-		function startNodeConfigFabSnap(fab) {
-			if (!fab) return;
-			fab.classList.add('is-snapping');
+		// 越界自愈时给 wrap 临时挂上 .is-snapping，让 left/top 的变化走 240ms 过渡（不瞬移）
+		function startNodeConfigFabSnap(wrap) {
+			if (!wrap) return;
+			wrap.classList.add('is-snapping');
 			if (nodeConfigFabSnapTimer !== null) window.clearTimeout(nodeConfigFabSnapTimer);
 			nodeConfigFabSnapTimer = window.setTimeout(function () {
 				nodeConfigFabSnapTimer = null;
-				fab.classList.remove('is-snapping');
+				wrap.classList.remove('is-snapping');
 			}, NODE_CONFIG_FAB_SNAP_MS + 80);
 		}
 
@@ -40250,21 +42229,21 @@
 		// 2) 与可视区交集不足自身 50% → 240ms 滑回默认右下角，并 warn 一次（否则按钮永远消失，没人能排查）
 		// 3) 其余情况至少保证完整落在安全边距内
 		function clampFabToViewport() {
-			const fab = document.getElementById('nodeConfigFab');
-			if (!fab) return;
+			const wrap = getHelpFabWrap();
+			if (!wrap) return;
 			// display:none 时量不到尺寸，必须等 .show 之后；拖拽中不抢位置
-			if (!fab.classList.contains('show') || nodeConfigFabDragging) return;
-			const size = getNodeConfigFabSize(fab);
+			if (!wrap.classList.contains('show') || nodeConfigFabDragging) return;
+			const size = getNodeConfigFabSize(wrap);
 			if (!size.width || !size.height) return;
 
 			const viewport = getNodeConfigFabViewport();
 			const margin = getNodeConfigFabSafeMargin();
 			const bounds = getNodeConfigFabBounds(viewport, size, margin);
 			// 还没被真正拖过 → 仍是 CSS 的 right/bottom 定位，跟着视口走，不要固化成 inline
-			const hasInlinePosition = !!(fab.style.left || fab.style.top);
+			const hasInlinePosition = !!(wrap.style.left || wrap.style.top);
 
-			let targetLeft = fab.offsetLeft;
-			let targetTop = fab.offsetTop;
+			let targetLeft = wrap.offsetLeft;
+			let targetTop = wrap.offsetTop;
 
 			if (hasInlinePosition) {
 				const saved = readNodeConfigFabPosition();
@@ -40274,7 +42253,7 @@
 				}
 			}
 
-			const selfHeal = getNodeConfigFabVisibleRatio(fab, viewport) < 0.5;
+			const selfHeal = getNodeConfigFabVisibleRatio(wrap, viewport) < 0.5;
 			if (selfHeal) {
 				targetLeft = bounds.maxLeft;
 				targetTop = bounds.maxTop;
@@ -40284,9 +42263,9 @@
 			const nextTop = Math.min(Math.max(targetTop, bounds.minTop), bounds.maxTop);
 
 			if (selfHeal) {
-				startNodeConfigFabSnap(fab);
-				setNodeConfigFabPosition(fab, nextLeft, nextTop);
-				saveNodeConfigFabPosition(fab);
+				startNodeConfigFabSnap(wrap);
+				setNodeConfigFabPosition(wrap, nextLeft, nextTop);
+				saveNodeConfigFabPosition(wrap);
 				if (!nodeConfigFabClampWarned) {
 					nodeConfigFabClampWarned = true;
 					console.warn('[节点配置向导] 浮动入口被视口变化挤出可视区，已自动收回右下角');
@@ -40300,7 +42279,7 @@
 				return;
 			}
 
-			setNodeConfigFabPosition(fab, nextLeft, nextTop);
+			setNodeConfigFabPosition(wrap, nextLeft, nextTop);
 		}
 
 		// 视口变化可能一秒内触发几十次，统一 120ms 防抖后再算
@@ -40314,9 +42293,10 @@
 		}
 
 		function bindNodeConfigFab() {
-			const fab = document.getElementById('nodeConfigFab');
+			const fab = getHelpFabButton();
 			if (!fab || nodeConfigFabBound) return;
 			nodeConfigFabBound = true;
+			bindHelpEntries();
 
 			fab.addEventListener('click', function (event) {
 				if (nodeConfigFabSuppressClick) {
@@ -40325,7 +42305,8 @@
 					event.stopImmediatePropagation();
 					return;
 				}
-				openNodeConfigWizard();
+				// 点击按钮只切换菜单，不再直接打开向导弹窗
+				toggleHelpMenu();
 			});
 
 			// 长按不要弹系统右键菜单
@@ -40349,7 +42330,8 @@
 
 				// 鼠标：按下即进入拖拽，不需要等待（用户是「拖窗口」的直觉，不是长按）
 				if (!isTouchLike) {
-					fab.classList.remove('is-dragging');
+					const wrap = getHelpFabWrap();
+					if (wrap) wrap.classList.remove('is-dragging');
 					startNodeConfigFabDrag(fab, event.clientX, event.clientY);
 					return;
 				}
@@ -40359,7 +42341,7 @@
 					nodeConfigFabLongPressTimer = null;
 					nodeConfigFabLongPressFired = true;
 					// 长按成立只做"解锁"：不固化位置、不加 is-dragging（等首次真实移动再做），
-					// 但立刻吞掉随后的 click —— 长按后原地松手不该打开向导
+					// 但立刻吞掉随后的 click —— 长按后原地松手不该展开菜单
 					nodeConfigFabSuppressClick = true;
 				}, NODE_CONFIG_FAB_LONG_PRESS_MS);
 			});
@@ -40376,14 +42358,101 @@
 			}
 		}
 
-		function showNodeConfigFab() {
-			const fab = document.getElementById('nodeConfigFab');
-			if (!fab) return;
+		function showHelpFab() {
+			const wrap = getHelpFabWrap();
+			if (!wrap) return;
 			bindNodeConfigFab();
-			fab.classList.add('show');
+			syncHelpEntries();
+			wrap.classList.add('show');
 			// 必须在 .show 之后：display:none 时量不到尺寸
 			applySavedNodeConfigFabPosition();
 			clampFabToViewport();
+		}
+
+		// ---------- 展开菜单：一个入口，两条去路 ----------
+		// 幂等：菜单只在 wrap 已经 .show 的前提下才允许展开
+		function setHelpMenuOpen(open) {
+			const wrap = getHelpFabWrap();
+			const btn = getHelpFabButton();
+			const next = !!open && !!wrap && wrap.classList.contains('show');
+			helpMenuOpen = next;
+			if (wrap) wrap.classList.toggle('is-open', next);
+			if (btn) btn.setAttribute('aria-expanded', String(next));
+		}
+
+		function toggleHelpMenu() {
+			setHelpMenuOpen(!helpMenuOpen);
+		}
+
+		function closeHelpMenu() {
+			setHelpMenuOpen(false);
+		}
+
+		// 数据未就绪时点菜单项 = 触发重试，而不是打开一个空弹窗（所以用 aria-disabled 而不是 disabled）
+		function handleHelpWizardEntry() {
+			if (!nodeConfigData) {
+				closeHelpMenu();
+				startNodeConfigLoad(0);
+				showToast('节点配置数据还在拉取，稍等片刻', 'info');
+				return;
+			}
+			closeHelpMenu();
+			openNodeConfigWizard();
+		}
+
+		// 无论数据是否就绪都开窗：让用户看见弹窗里的真实状态（列表 / 骨架 / 带「重试」的失败态），
+		// 而不是「点了没反应、只在角落弹一句 toast」。具体渲染什么由 openFaq() 内部三个分支决定。
+		function handleHelpFaqEntry() {
+			closeHelpMenu();
+			openFaq();
+		}
+
+		function bindHelpEntries() {
+			if (helpEntriesBound) return;
+			helpEntriesBound = true;
+
+			const wizardEntry = document.getElementById('helpWizardEntry');
+			if (wizardEntry) wizardEntry.addEventListener('click', handleHelpWizardEntry);
+			const faqEntry = document.getElementById('helpFaqEntry');
+			if (faqEntry) faqEntry.addEventListener('click', handleHelpFaqEntry);
+
+			// 点入口之外的地方收起菜单（只绑一次；wrap 内部的点击一律放过）
+			if (!helpOutsideClickBound) {
+				helpOutsideClickBound = true;
+				document.addEventListener('click', function (event) {
+					if (!helpMenuOpen) return;
+					const wrap = getHelpFabWrap();
+					if (wrap && wrap.contains(event.target)) return;
+					closeHelpMenu();
+				});
+			}
+		}
+
+		// 菜单项的「可用 / 加载中 / 拉取失败」状态：两份数据互不阻塞，任一就绪即可叫出入口
+		function syncHelpEntries() {
+			const wizardEntry = document.getElementById('helpWizardEntry');
+			if (wizardEntry) {
+				const ready = !!nodeConfigData;
+				wizardEntry.setAttribute('aria-disabled', ready ? 'false' : 'true');
+				const wizardSub = document.getElementById('helpWizardEntrySub');
+				if (wizardSub) {
+					wizardSub.textContent = ready
+						? '回答 2–3 问匹配模板'
+						: (nodeConfigLoadFailed ? '拉取失败 · 点击重试' : '正在加载…');
+				}
+			}
+
+			const faqEntry = document.getElementById('helpFaqEntry');
+			if (faqEntry) {
+				const ready = !!faqData;
+				faqEntry.setAttribute('aria-disabled', ready ? 'false' : 'true');
+				const faqSub = document.getElementById('helpFaqEntrySub');
+				if (faqSub) {
+					faqSub.textContent = ready
+						? '按标签定位问题'
+						: (faqLoadFailed ? '拉取失败 · 点击重试' : '正在加载…');
+				}
+			}
 		}
 
 		// 头部一行标题 + 一行副标题：提问态 / 结果态文案不同，统一从这里改
@@ -40440,8 +42509,7 @@
 			resetNodeConfigWizard();
 			modal.classList.add('show');
 			bindNodeConfigPanelScroll();
-			const fab = document.getElementById('nodeConfigFab');
-			if (fab) fab.setAttribute('aria-expanded', 'true');
+			// 入口按钮的 aria-expanded 现在表示「菜单是否展开」，由 helpMenu 系列函数维护，这里不再改
 			updateNodeConfigProgress();
 			syncNodeConfigBodyFade();
 		}
@@ -40450,8 +42518,6 @@
 			if (event && event.target && event.target.id !== 'nodeConfigWizardModal') return;
 			const modal = document.getElementById('nodeConfigWizardModal');
 			if (modal) modal.classList.remove('show');
-			const fab = document.getElementById('nodeConfigFab');
-			if (fab) fab.setAttribute('aria-expanded', 'false');
 			closeNodeConfigConfirm();
 		}
 
@@ -41202,7 +43268,456 @@
 			}
 		}
 
-		// Esc 关闭：先关确认框（层级在上），再关向导弹窗；两条路径都不发请求
+		// ==================== 常见问题汇总 ====================
+		// 数据源与向导一样走「原始链接 + 全部镜像抢跑」，失败静默重试 2 次（2s / 6s）
+		const FAQ_URL = 'https://raw.githubusercontent.com/cmliu/cmliu/refs/heads/main/json/edt-qa.json';
+		const FAQ_RETRY_DELAYS = [2000, 6000];
+
+		let faqData = null;                 // 归一化之后的问题数组
+		let faqLoadPromise = null;          // 并发调用共享同一个 Promise
+		let faqLoadFailed = false;           // 重试全部失败后置 true
+		let faqFilter = '';                 // 当前标签筛选（空串 = 全部）
+		let faqExpanded = new Set();        // 已展开详细解析的原始下标
+		let faqBound = false;               // 事件只绑一次
+
+		// 只保留 Q 非空的条目；A 字符串自动包成数组；explanation trim；tag 过滤空值并去重
+		function normalizeFaqData(raw) {
+			let list = raw;
+			if (list && !Array.isArray(list) && typeof list === 'object') {
+				// 容忍外层包一层对象的写法，字段名缺失也不报错
+				const wrappers = ['常见问题', 'data', 'list', 'items', 'faq'];
+				for (let i = 0; i < wrappers.length; i++) {
+					if (Array.isArray(list[wrappers[i]])) {
+						list = list[wrappers[i]];
+						break;
+					}
+				}
+			}
+			if (!Array.isArray(list)) return [];
+
+			const result = [];
+			list.forEach(function (rawItem) {
+				if (!rawItem || typeof rawItem !== 'object') return;
+
+				const question = String(rawItem.Q === undefined || rawItem.Q === null ? '' : rawItem.Q).trim();
+				if (!question) return;
+
+				// A：数组则逐条 trim 并过滤空串；单个字符串自动包成数组
+				let answers = [];
+				const rawAnswer = rawItem.A;
+				if (Array.isArray(rawAnswer)) {
+					answers = rawAnswer
+						.map(function (line) { return String(line === undefined || line === null ? '' : line).trim(); })
+						.filter(function (line) { return line !== ''; });
+				} else if (rawAnswer !== undefined && rawAnswer !== null) {
+					const single = String(rawAnswer).trim();
+					if (single) answers = [single];
+				}
+
+				// tag：容忍字符串 / 数组两种写法，条目内大小写不敏感去重
+				const tags = [];
+				const seenTags = new Set();
+				const rawTags = Array.isArray(rawItem.tag)
+					? rawItem.tag
+					: (rawItem.tag === undefined || rawItem.tag === null ? [] : [rawItem.tag]);
+				rawTags.forEach(function (rawTag) {
+					const name = String(rawTag === undefined || rawTag === null ? '' : rawTag).trim();
+					if (!name) return;
+					const key = name.toLowerCase();
+					if (seenTags.has(key)) return;
+					seenTags.add(key);
+					tags.push(name);
+				});
+
+				const explanation = String(
+					rawItem.explanation === undefined || rawItem.explanation === null ? '' : rawItem.explanation
+				).trim();
+
+				result.push({ q: question, a: answers, e: explanation, tags: tags });
+			});
+			return result;
+		}
+
+		function startFaqLoad(attempt) {
+			if (attempt === 0) {
+				faqLoadFailed = false;
+				syncHelpEntries();
+			}
+			loadFaqData().then(function (ok) {
+				if (ok) {
+					faqLoadFailed = false;
+					// 入口在两份数据任一成功时出现（showHelpFab 幂等）
+					showHelpFab();
+					syncHelpEntries();
+					refreshFaqIfOpen();
+					return;
+				}
+				const delay = FAQ_RETRY_DELAYS[attempt];
+				if (delay === undefined) {
+					faqLoadFailed = true;
+					syncHelpEntries();
+					if (isFaqModalOpen()) renderFaqState('error');
+					showToast('❌ 常见问题加载失败，稍后可重试', 'error');
+					return;
+				}
+				window.setTimeout(function () { startFaqLoad(attempt + 1); }, delay);
+			});
+		}
+
+		// 单次拉取并解析；并发调用共享同一个 Promise，避免重复请求
+		function loadFaqData() {
+			if (faqData) return Promise.resolve(true);
+			if (faqLoadPromise) return faqLoadPromise;
+
+			faqLoadPromise = (async function () {
+				try {
+					const text = await fetchWithAutoMirror(FAQ_URL + '?_t=' + Date.now(), '常见问题');
+					const parsed = JSON.parse(text);
+					const normalized = normalizeFaqData(parsed);
+					if (!normalized.length) throw new Error('常见问题数据为空或格式不正确');
+					faqData = normalized;
+					return true;
+				} catch (error) {
+					console.error('[常见问题] 数据加载失败:', error);
+					return false;
+				} finally {
+					faqLoadPromise = null;
+				}
+			})();
+
+			return faqLoadPromise;
+		}
+
+		function isFaqModalOpen() {
+			const modal = document.getElementById('edtFaqModal');
+			return !!(modal && modal.classList.contains('show'));
+		}
+
+		// 标签统计：lowercase 作 key，同一条目内只计一次；按命中数降序，同数按首次出现顺序
+		function buildFaqTagStats() {
+			const map = new Map();
+			(faqData || []).forEach(function (item) {
+				const seen = new Set();
+				(item.tags || []).forEach(function (rawTag) {
+					const name = String(rawTag || '').trim();
+					if (!name) return;
+					const key = name.toLowerCase();
+					if (seen.has(key)) return;
+					seen.add(key);
+					if (!map.has(key)) map.set(key, { name: name, count: 0, order: map.size });
+					map.get(key).count += 1;
+				});
+			});
+			return Array.from(map.values()).sort(function (a, b) {
+				return b.count - a.count || a.order - b.order;
+			});
+		}
+
+		function syncFaqTagFade() {
+			const bar = document.getElementById('qaTagbar');
+			const scroll = document.getElementById('qaTagScroll');
+			if (!bar || !scroll || !isFaqModalOpen()) return;
+			bar.classList.toggle('can-scroll', scroll.scrollWidth - scroll.clientWidth > 4);
+		}
+
+		function syncFaqBodyFade() {
+			const body = document.getElementById('qaBody');
+			if (!body || !isFaqModalOpen()) return;
+			body.classList.toggle('can-scroll', body.scrollHeight - body.clientHeight - body.scrollTop > 8);
+		}
+
+		function renderFaqTags() {
+			const scroll = document.getElementById('qaTagScroll');
+			const countEl = document.getElementById('qaCount');
+			if (!scroll) return;
+
+			const total = (faqData || []).length;
+			const chips = [{ name: '全部', count: total, key: '' }].concat(
+				buildFaqTagStats().map(function (tag) {
+					return { name: tag.name, count: tag.count, key: tag.name };
+				})
+			);
+
+			scroll.innerHTML = chips.map(function (chip) {
+				const active = chip.key === faqFilter;
+				return '<button type="button" class="qa-chip" data-tag="' + escapeHtml(chip.key) + '"' +
+					' aria-pressed="' + (active ? 'true' : 'false') + '"' +
+					' title="' + escapeHtml(chip.name) + '">' +
+					'<span>' + escapeHtml(chip.name) + '</span><em>' + chip.count + '</em></button>';
+			}).join('');
+
+			if (countEl) countEl.textContent = total ? String(total) : '';
+			syncFaqTagFade();
+		}
+
+		// 筛选后不重排编号：idx 始终是原始数据下标，便于交流时说「Q3 那个」
+		function getFaqRows() {
+			const rows = (faqData || []).map(function (item, idx) {
+				return { item: item, idx: idx };
+			});
+			if (!faqFilter) return rows;
+			const key = faqFilter.toLowerCase();
+			return rows.filter(function (row) {
+				return (row.item.tags || []).some(function (tag) {
+					return String(tag).trim().toLowerCase() === key;
+				});
+			});
+		}
+
+		function buildFaqCardHtml(item, idx) {
+			const panelId = 'qaExp' + idx;
+			const isOpen = faqExpanded.has(idx);
+
+			const tagsHtml = (item.tags || []).map(function (tag) {
+				return '<button type="button" class="qa-tag" data-tag="' + escapeHtml(tag) + '">' +
+					escapeHtml(tag) + '</button>';
+			}).join('');
+
+			// 多条答案 = 分步骤；单条 = 直接一段；一条都没有 = 兜底文案
+			let answerHtml = '<p>暂无答案，可前往 GitHub 反馈。</p>';
+			if (item.a.length > 1) {
+				answerHtml = '<div class="qa-steps">' + item.a.map(function (line, i) {
+					return '<div class="qa-step"><b>' + (i + 1) + '</b><span>' +
+						renderChangelogInline(line) + '</span></div>';
+				}).join('') + '</div>';
+			} else if (item.a.length === 1) {
+				answerHtml = '<p>' + renderChangelogInline(item.a[0]) + '</p>';
+			}
+
+			// 没有 explanation 就整行不渲染（连「详细解析」按钮都不出现）
+			const expHtml = item.e
+				? '<div class="qa-exp' + (isOpen ? ' is-open' : '') + '" data-exp="' + idx + '">' +
+					'<button type="button" class="qa-exp-btn" aria-expanded="' + (isOpen ? 'true' : 'false') + '"' +
+					' aria-controls="' + panelId + '">' +
+					'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' +
+					'<path d="M12 6.5c-1.6-1.3-3.7-2-6-2v13c2.3 0 4.4.7 6 2 1.6-1.3 3.7-2 6-2v-13c-2.3 0-4.4.7-6 2z"></path>' +
+					'<path d="M12 6.5v13"></path></svg>' +
+					'详细解析' +
+					'<span class="arw" aria-hidden="true"><svg viewBox="0 0 24 24">' +
+					'<path d="M6 9l6 6 6-6"></path></svg></span>' +
+					'</button>' +
+					'<div class="qa-exp-panel" id="' + panelId + '" role="region" aria-label="详细解析">' +
+					'<div><div class="qa-exp-body">' + renderChangelogInline(item.e) + '</div></div></div>' +
+					'</div>'
+				: '';
+
+			return '<article class="qa-card">' +
+				'<div class="qa-qrow"><span class="qa-num">Q' + (idx + 1) + '</span>' +
+				'<p class="qa-q">' + escapeHtml(item.q) + '</p></div>' +
+				(tagsHtml ? '<div class="qa-tags">' + tagsHtml + '</div>' : '') +
+				'<div class="qa-a">' + answerHtml + '</div>' +
+				expHtml +
+				'</article>';
+		}
+
+		function renderFaqList() {
+			const body = document.getElementById('qaBody');
+			const tagbar = document.getElementById('qaTagbar');
+			if (!body) return;
+			if (tagbar) tagbar.style.display = '';
+
+			const rows = getFaqRows();
+			if (!rows.length) {
+				renderFaqState('empty');
+				return;
+			}
+
+			const cond = document.createElement('div');
+			cond.className = 'qa-cond';
+			cond.innerHTML = faqFilter
+				? '<span>标签 <b>' + escapeHtml(faqFilter) + '</b> · 命中 <b>' + rows.length + '</b> 条</span>' +
+					'<button type="button" class="qa-clear" data-clear="1">清除筛选</button>'
+				: '<span>全部问题 · 共 <b>' + rows.length + '</b> 条</span>' +
+					'<span style="color:var(--hc-muted-2)">点击标签可筛选</span>';
+
+			body.innerHTML = '';
+			body.appendChild(cond);
+			rows.forEach(function (row) {
+				const holder = document.createElement('div');
+				holder.innerHTML = buildFaqCardHtml(row.item, row.idx);
+				if (holder.firstElementChild) body.appendChild(holder.firstElementChild);
+			});
+
+			syncFaqBodyFade();
+		}
+
+		// 载入 / 失败 / 空结果三种兜底态（正常数据下不会走到 empty，只有数据被清空才会）
+		function renderFaqState(kind) {
+			const body = document.getElementById('qaBody');
+			const tagbar = document.getElementById('qaTagbar');
+			if (!body) return;
+
+			if (kind === 'loading') {
+				if (tagbar) tagbar.style.display = 'none';
+				body.innerHTML = '<div class="qa-skel">' + [0, 1, 2].map(function () {
+					return '<div class="qa-skel-card">' +
+						'<div class="qa-sk" style="height:13px;width:72%"></div>' +
+						'<div class="qa-sk" style="height:9px;width:100%"></div>' +
+						'<div class="qa-sk" style="height:9px;width:86%"></div>' +
+						'</div>';
+				}).join('') + '</div>';
+				syncFaqBodyFade();
+				return;
+			}
+
+			if (kind === 'error') {
+				if (tagbar) tagbar.style.display = 'none';
+				body.innerHTML = '<div class="qa-state">' +
+					'<span class="qa-state-ic is-err"><svg viewBox="0 0 24 24">' +
+					'<circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5.5"></path><path d="M12 16.4h.01"></path>' +
+					'</svg></span>' +
+					'<h5>问题列表没加载出来</h5>' +
+					'<p>可能是网络被挡，也可能是数据源暂时没有内容；点重试再试一次。</p>' +
+					'<button type="button" class="nw-btn nw-btn-ghost" id="qaRetry" style="margin-top:4px">' +
+					'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"></path>' +
+					'<path d="M20 4.5V11h-6.5"></path></svg>重试</button>' +
+					'</div>';
+				syncFaqBodyFade();
+				return;
+			}
+
+			// empty
+			if (tagbar) tagbar.style.display = '';
+			body.innerHTML = '<div class="qa-state">' +
+				'<span class="qa-state-ic"><svg viewBox="0 0 24 24">' +
+				'<circle cx="11" cy="11" r="6.4"></circle><path d="M15.8 15.8 20 20"></path>' +
+				'</svg></span>' +
+				'<h5>这个标签下暂时没有问题</h5>' +
+				'<p>换个标签看看，或者清除筛选回到全部 ' + ((faqData || []).length) + ' 条。</p>' +
+				'<button type="button" class="nw-btn nw-btn-ghost" data-clear="1" style="margin-top:4px">清除筛选</button>' +
+				'</div>';
+			syncFaqBodyFade();
+		}
+
+		function refreshFaqIfOpen() {
+			if (!isFaqModalOpen()) return;
+			renderFaqTags();
+			renderFaqList();
+		}
+
+		function applyFaqFilter(tagKey) {
+			faqFilter = tagKey || '';
+			renderFaqTags();
+			renderFaqList();
+			const body = document.getElementById('qaBody');
+			if (body) body.scrollTop = 0;
+		}
+
+		function handleFaqTagClick(event) {
+			const chip = event.target.closest('.qa-chip');
+			if (!chip) return;
+			applyFaqFilter(chip.getAttribute('data-tag') || '');
+		}
+
+		function handleFaqBodyClick(event) {
+			if (!event.target || !event.target.closest) return;
+
+			// 清除筛选（筛选提示行 / 空结果态都给的是这个 data-clear）
+			if (event.target.closest('[data-clear]')) {
+				applyFaqFilter('');
+				return;
+			}
+
+			// 卡片上的标签：与顶部标签栏同一个状态
+			const tag = event.target.closest('.qa-tag');
+			if (tag) {
+				applyFaqFilter(tag.getAttribute('data-tag') || '');
+				return;
+			}
+
+			// 详细解析折叠
+			const expBtn = event.target.closest('.qa-exp-btn');
+			if (expBtn) {
+				const box = expBtn.closest('.qa-exp');
+				if (!box) return;
+				const idx = Number(box.getAttribute('data-exp'));
+				const opened = box.classList.toggle('is-open');
+				expBtn.setAttribute('aria-expanded', String(opened));
+				if (opened) faqExpanded.add(idx); else faqExpanded.delete(idx);
+				window.setTimeout(syncFaqBodyFade, 300);
+				return;
+			}
+
+			// 失败态的重试
+			if (event.target.closest('#qaRetry')) {
+				renderFaqState('loading');
+				startFaqLoad(0);
+			}
+		}
+
+		function bindFaq() {
+			if (faqBound) return;
+			faqBound = true;
+
+			const body = document.getElementById('qaBody');
+			if (body) {
+				body.addEventListener('click', handleFaqBodyClick);
+				body.addEventListener('scroll', syncFaqBodyFade);
+			}
+
+			const tagScroll = document.getElementById('qaTagScroll');
+			if (tagScroll) {
+				tagScroll.addEventListener('click', handleFaqTagClick);
+				tagScroll.addEventListener('scroll', syncFaqTagFade);
+			}
+
+			window.addEventListener('resize', function () {
+				syncFaqTagFade();
+				syncFaqBodyFade();
+			});
+		}
+
+		function openFaq() {
+			const modal = document.getElementById('edtFaqModal');
+			if (!modal) return;
+			bindFaq();
+
+			// 打开时重置筛选、清空展开状态（与设计稿一致）
+			faqFilter = '';
+			faqExpanded = new Set();
+
+			modal.classList.add('show');
+
+			if (faqData) {
+				renderFaqTags();
+				renderFaqList();
+			} else if (faqLoadPromise) {
+				renderFaqState('loading');
+				faqLoadPromise.then(function (ok) {
+					if (!isFaqModalOpen()) return;
+					if (ok) refreshFaqIfOpen();
+					else renderFaqState('error');
+				});
+			} else if (faqLoadFailed) {
+				// 上次已彻底失败：只摆失败态，不自动重发请求。
+				// 失败重试由用户点「重试」触发（一次失败最多 4 镜像 × 3 次尝试，开窗就重试会放大请求量）
+				renderFaqState('error');
+			} else {
+				renderFaqState('loading');
+				startFaqLoad(0);
+			}
+
+			window.setTimeout(syncFaqBodyFade, 60);
+		}
+
+		function closeFaq(event) {
+			// 只有点在遮罩本身才关；弹窗内部的点击由 .nw-shell 阻止冒泡，按钮则是不带事件调用
+			if (event && event.target && event.target.id !== 'edtFaqModal') return;
+			const modal = document.getElementById('edtFaqModal');
+			if (modal) modal.classList.remove('show');
+
+			// 焦点回到来处：菜单还开着就回菜单项；菜单已收起时菜单项是 visibility:hidden 收不到焦点，
+			// 改回悬浮按钮（同一条入口的另一种形态），键盘用户不会掉回页面顶部
+			const faqEntry = document.getElementById('helpFaqEntry');
+			const fab = getHelpFabButton();
+			if (helpMenuOpen && faqEntry) {
+				faqEntry.focus({ preventScroll: true });
+			} else if (fab) {
+				fab.focus({ preventScroll: true });
+			}
+		}
+
+		// Esc 关闭：确认框（层级最高）→ 向导弹窗 → 常见问题弹窗 → 悬浮菜单；都不发请求
 		document.addEventListener('keydown', function (event) {
 			if (event.key !== 'Escape') return;
 			const confirmModal = document.getElementById('nodeConfigConfirmModal');
@@ -41210,14 +43725,28 @@
 				closeNodeConfigConfirm();
 				return;
 			}
-			const modal = document.getElementById('nodeConfigWizardModal');
-			if (modal && modal.classList.contains('show')) closeNodeConfigWizard();
+			const wizardModal = document.getElementById('nodeConfigWizardModal');
+			if (wizardModal && wizardModal.classList.contains('show')) {
+				closeNodeConfigWizard();
+				return;
+			}
+			if (isFaqModalOpen()) {
+				closeFaq();
+				return;
+			}
+			if (helpMenuOpen) closeHelpMenu();
 		});
 
 		if (document.readyState === 'loading') {
-			document.addEventListener('DOMContentLoaded', function () { startNodeConfigLoad(0); });
+			document.addEventListener('DOMContentLoaded', function () {
+				syncHelpEntries();
+				startNodeConfigLoad(0);
+				startFaqLoad(0);
+			});
 		} else {
+			syncHelpEntries();
 			startNodeConfigLoad(0);
+			startFaqLoad(0);
 		}
 
 	</script>
