@@ -182,13 +182,19 @@ on:
         required: false
         default: ''
         type: string
+  # 外部 HTTP 触发: POST /repos/{owner}/{repo}/dispatches, event_type=pages-deploy-http。
+  # client_payload 顶层 3 键: apikey(Bearer 凭据) / paramsUrl(参数 JSON 地址) /
+  # callbackUrl(回调地址)。core 三密钥与 opts 覆盖参数由 paramsUrl 拉取, 不进 payload。
+  repository_dispatch:
+    types: [pages-deploy-http]
 
 permissions:
   contents: read
   deployments: write
 
 concurrency:
-  group: pages-deploy-${{ github.ref }}
+  # HTTP 触发按 run_id 独立分组, 与 push/main 及手动触发互不取消; 原有触发分组不变。
+  group: pages-deploy-${{ github.event_name == 'repository_dispatch' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -221,11 +227,133 @@ jobs:
       OWNER_TG: ${{ vars.OWNER_TG }}
     steps:
       - uses: actions/checkout@v4
+        id: checkout
         with:
           # v2.0.3: sync-upstream workflow_call 调用时传同步后的 synced_sha ——
           # 默认 github.sha 是 run 触发时的 head, 不含 sync job 刚 push 的代码,
           # 否则每次部署的永远是"上一个 run 同步"的版本(永远慢一拍)
           ref: ${{ inputs.checkout_ref || github.sha }}
+
+      # ---- 外部 HTTP 触发(repository_dispatch)参数解析 ----
+      # 触发 payload 只携带 apikey / paramsUrl / callbackUrl, 不含任何密钥明文。
+      # 本步骤用 apikey 以 Bearer 拉取 paramsUrl 的 JSON(core + opts), 校验后写入
+      # $GITHUB_ENV 供下游步骤使用。密钥只存在于 runner 进程内存与 GITHUB_ENV 文件,
+      # 不写 Secrets/vars、不提交、不缓存到仓库; run 结束 runner 销毁即消失。
+      - name: Resolve HTTP trigger params (repository_dispatch)
+        id: http-params
+        if: github.event_name == 'repository_dispatch'
+        env:
+          HTTP_APIKEY: ${{ github.event.client_payload.apikey }}
+          HTTP_PARAMS_URL: ${{ github.event.client_payload.paramsUrl }}
+          HTTP_CALLBACK_URL: ${{ github.event.client_payload.callbackUrl }}
+        run: |
+          # 依赖: 密钥解析参数必须尽早失败; 任何异常都写入错误上下文, 由末尾回调步骤上报。
+          set -o pipefail
+          call_failed() {
+            # 压成单行, 避免错误文本中的换行破坏 GITHUB_ENV 行格式
+            local MSG
+            MSG=$(printf '%s' "$1" | tr '\r\n' '  ')
+            echo "HTTP_TRIGGER_ERROR=$MSG" >> $GITHUB_ENV
+            echo "::error::[HTTP trigger] $MSG"
+            exit 1
+          }
+
+          [ -n "$HTTP_CALLBACK_URL" ] || call_failed "callbackUrl 为空(必填)。"
+          [ -n "$HTTP_PARAMS_URL" ] || call_failed "paramsUrl 为空(必填)。"
+          [ -n "$HTTP_APIKEY" ] || call_failed "apikey 为空(必填)。"
+          echo "✓ client_payload 顶层参数非空(apikey/paramsUrl/callbackUrl)"
+
+          # 拉取远端参数 JSON —— Bearer 鉴权, 响应体绝不输出(含密钥)。
+          FETCH_OUT=$(mktemp)
+          FETCH_CODE=$(curl -sS -o "$FETCH_OUT" -w '%{http_code}' --connect-timeout 15 --max-time 45 \
+            -H "Authorization: Bearer $HTTP_APIKEY" "$HTTP_PARAMS_URL" 2>/tmp/http-fetch-curl.err) \
+            || { cat /tmp/http-fetch-curl.err >&2; rm -f "$FETCH_OUT"; call_failed "拉取参数 JSON 网络失败: $(cat /tmp/http-fetch-curl.err)"; }
+          if [ "$FETCH_CODE" != "200" ]; then
+            rm -f "$FETCH_OUT"
+            call_failed "拉取参数 JSON 返回 HTTP $FETCH_CODE(期望 200)。"
+          fi
+
+          # 解析 JSON: core 三项必填; opts 仅"存在且非 null/NULL/undefined"才覆盖。
+          # 输出逐行 KEY=VALUE 由 shell 读入, 密钥写入 GITHUB_ENV(运行时, 不落仓库)。
+          PARSE_OUT=$(mktemp)
+          HTTP_APIKEY="$HTTP_APIKEY" PARAMS_FILE="$FETCH_OUT" OUT_FILE="$PARSE_OUT" \
+          node - <<'NODE_SCRIPT' 2>/tmp/http-params-parse.err
+          const fs = require('node:fs');
+          const src = fs.readFileSync(process.env.PARAMS_FILE, 'utf8');
+          let data;
+          try { data = JSON.parse(src); }
+          catch (e) { console.error('JSON 解析失败: ' + e.message); process.exit(3); }
+          if (!data || typeof data !== 'object' || Array.isArray(data)) {
+            console.error('参数 JSON 顶层必须是对象'); process.exit(3);
+          }
+          const core = data.core || {};
+          const required = ['CLOUDFLARE_API_TOKEN', 'ADMIN_SECRET', 'JWT_SECRET'];
+          const missing = required.filter((k) => core[k] === undefined || core[k] === null || String(core[k]).trim() === '');
+          if (missing.length) { console.error('core 必填项缺失或为空: ' + missing.join(', ')); process.exit(4); }
+          // 含换行的值会破坏 GITHUB_ENV 行格式, 直接拒绝(绝不全量兜底)
+          const badChars = (v) => /[\r\n]/.test(String(v));
+          const multiline = required.filter((k) => !missing.includes(k) && badChars(core[k]));
+          if (multiline.length) { console.error('core 项含换行符, 无法安全注入: ' + multiline.join(', ')); process.exit(4); }
+
+          const isNullish = (v) => v === null || v === undefined
+            || (typeof v === 'string' && /^(null|NULL|undefined)$/.test(v));
+          const lines = [];
+          // 三项密钥 → 覆盖 job env 同名变量(下游所有步骤自动读取)
+          for (const k of required) lines.push('SECRET_OVERRIDE:' + k + '=' + String(core[k]));
+          // opts 覆盖 deploy.config.js: 仅写入"有传且非 null/NULL/undefined"的字段。
+          // 空字符串属"有传"(显式清空), 用 OPT_KEYS 标记区分"未传"与"传空"。
+          const opts = data.opts || {};
+          const allowed = ['projectName', 'deployType', 'database', 'd1Name', 'kvName',
+            'd1Id', 'kvId', 'accountId', 'upstreamRepo'];
+          const appliedKeys = [];
+          for (const k of allowed) {
+            if (!Object.prototype.hasOwnProperty.call(opts, k)) continue;
+            const v = opts[k];
+            if (isNullish(v)) continue;
+            if (badChars(v)) { console.error('opts.' + k + ' 含换行符, 无法安全注入'); process.exit(4); }
+            lines.push('OPT_OVERRIDE:' + k + '=' + String(v));
+            appliedKeys.push(k);
+          }
+          lines.push('OPT_KEYS:' + appliedKeys.join(','));
+          fs.writeFileSync(process.env.OUT_FILE, lines.join('\n') + '\n');
+          NODE_SCRIPT
+          PARSE_RC=$?
+          rm -f "$FETCH_OUT"
+          if [ "$PARSE_RC" -ne 0 ]; then
+            DETAIL=$(cat /tmp/http-params-parse.err)
+            rm -f "$PARSE_OUT"
+            call_failed "解析参数 JSON 失败(rc=$PARSE_RC): $DETAIL"
+          fi
+
+          OPT_COUNT=0
+          while IFS= read -r LINE; do
+            [ -z "$LINE" ] && continue
+            case "$LINE" in
+              SECRET_OVERRIDE:*)
+                PAIR="${LINE#SECRET_OVERRIDE:}"
+                KEY="${PAIR%%=*}"
+                VAL="${PAIR#*=}"
+                echo "::add-mask::$VAL"
+                echo "$PAIR" >> $GITHUB_ENV
+                ;;
+              OPT_OVERRIDE:*)
+                PAIR="${LINE#OPT_OVERRIDE:}"
+                KEY="${PAIR%%=*}"
+                VAL="${PAIR#*=}"
+                echo "HTTP_OPT_${KEY}=$VAL" >> $GITHUB_ENV
+                OPT_COUNT=$((OPT_COUNT + 1))
+                ;;
+              OPT_KEYS:*)
+                echo "HTTP_OPT_KEYS=${LINE#OPT_KEYS:}" >> $GITHUB_ENV
+                ;;
+              *)
+                rm -f "$PARSE_OUT"
+                call_failed "参数解析器输出了未知行(疑似解析器 bug): $LINE"
+                ;;
+            esac
+          done < "$PARSE_OUT"
+          rm -f "$PARSE_OUT"
+          echo "✓ 参数已注入: core 3 项(masked) + opts 覆盖 $OPT_COUNT 项"
 
       - name: Detect framework (Nuxt / Next)
         id: framework
@@ -257,12 +385,14 @@ jobs:
           echo "✅ 框架检测完成: $FRAMEWORK"
 
       - name: Setup Node.js (npm)
+        id: setup-node
         uses: actions/setup-node@v4
         with:
           # node:sqlite 需要 Node≥22.5; CI 构建期用 22 LTS(运行时为 workerd/nodejs_compat)
           node-version: '22'
 
       - name: Verify required secrets
+        id: verify-secrets
         run: |
           # 必需 secret: CLOUDFLARE_API_TOKEN(部署用) + ADMIN_SECRET / JWT_SECRET(管理后台与 JWT 签名)
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
@@ -280,6 +410,9 @@ jobs:
           echo "✓ Required secrets present (CLOUDFLARE_API_TOKEN, ADMIN_SECRET, JWT_SECRET)."
 
       - name: Detect PROXY_MODE (proxy passthrough)
+        # v8.9.8: 移除 FRAMEWORK=='next' 门控 —— PROXY_MODE 是配置开关, 决定是否
+        # 跳过 D1/KV/seed, 与框架无关, 任何框架都要同样探测。
+        id: detect-proxy
         # v8.9.8: 移除 FRAMEWORK=='next' 门控 —— PROXY_MODE 是配置开关, 决定是否
         # 跳过 D1/KV/seed, 与框架无关, 任何框架都要同样探测。
         run: |
@@ -325,6 +458,7 @@ jobs:
           fi
 
       - name: Resolve LANGUAGE (site language mode)
+        id: resolve-language
         run: |
           # v8.8.7 需求2: 站点语言模式 —— v8.9.5: 优先级 repo Variable > repo Secret > .env
           # (auto=导航栏语言切换默认中文 / cn|zh=固定中文 / en=固定英文; 非法值回落 auto)
@@ -353,6 +487,7 @@ jobs:
           fi
 
       - name: Resolve database file from .env
+        id: resolve-db-file
         run: |
           # v8.9.12: 本地 SQLite 数据库文件的路径/名称唯一真源 = .env 的 DATABASE_URL
           # (deploy.config.js 的 database 仅是"是否执行 D1 操作"的布尔开关, 不携带
@@ -384,7 +519,8 @@ jobs:
           # 再 import(), Node 强制按 ESM 语义解析, 项目有无 "type":"module" 都能读;
           # 不再依赖 scripts/read-deploy-config.mjs 等任何配套脚本(两件套自包含)。
           read_cfg() {
-            node -e '
+            local VALUE
+            VALUE=$(node -e '
               const fs = require("node:fs");
               const field = process.argv[1];
               const src = fs.readFileSync("deploy.config.js", "utf8");
@@ -396,7 +532,17 @@ jobs:
                 console.error("::error::解析 deploy.config.js 失败(" + field + "): " + e.message);
                 process.exit(1);
               });
-            ' "$1"
+            ' "$1")
+            # HTTP 触发: opts 显式传入(含传空)的字段覆盖 deploy.config.js 的值。
+            # HTTP_OPT_KEYS 是参数解析步骤写入的白名单标记, 非 HTTP 触发时为空 → 原样返回。
+            case ",${HTTP_OPT_KEYS:-}," in
+              *,"$1",*)
+                local OVAR="HTTP_OPT_$1"
+                VALUE="${!OVAR}"
+                echo "::notice::[HTTP trigger] opts 覆盖 $1 = ${VALUE:-'(空)'}" >&2
+                ;;
+            esac
+            printf '%s' "$VALUE"
           }
           PROJECT_NAME="${{ inputs.project_name }}"
           if [ -z "$PROJECT_NAME" ]; then
@@ -453,6 +599,7 @@ jobs:
           echo "::notice::配置: project=$PROJECT_NAME, database=${RAW_DB_ORIG:-'(未配置)'}, d1=$D1_NAME, kv=$KV_NAME, accountId=$CONFIG_ACCOUNT_ID, deployType=$CONFIG_DEPLOY_TYPE"
 
       - name: Validate projectName
+        id: validate-project
         run: |
           if [ -z "${{ env.PROJECT_NAME }}" ]; then
             echo "::error::deploy.config.js 中 projectName 为空! 请设置 Cloudflare 项目名称。"
@@ -461,6 +608,7 @@ jobs:
           echo "✅ projectName: ${{ env.PROJECT_NAME }}"
 
       - name: Resolve deploy type (pages | workers)
+        id: resolve-deploy-type
         run: |
           # v8.9.2 需求2: 部署类型解析。v8.9.11: Nuxt/Next 同等生效(原 Nuxt 恒为
           # Pages, 现两框架均支持 pages/workers 两种部署类型)。
@@ -493,6 +641,7 @@ jobs:
           echo "✅ 部署类型: $RAW"
 
       - name: Resolve Cloudflare account ID
+        id: resolve-account
         env:
           SECRET_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
@@ -555,6 +704,7 @@ jobs:
           echo "::notice::最终使用账号 ID: $ACCOUNT_ID"
 
       - name: Install dependencies (npm ci)
+        id: npm-ci
         run: |
           # package-lock.json 已提交 → npm ci 保证 CI 与本地一致(可复现安装);
           # .npmrc legacy-peer-deps=true 已随仓库提交, 兼容既有 peer 依赖关系
@@ -565,6 +715,7 @@ jobs:
           DATABASE_URL: "${{ env.DATABASE_URL_VALUE }}"
 
       - name: Generate Prisma Client
+        id: prisma-generate
         run: npx prisma generate
         env:
           # generate 阶段只需占位值(不连接数据库); SQLite 在 Cloudflare 运行时
@@ -573,6 +724,10 @@ jobs:
           DATABASE_URL: "${{ env.DATABASE_URL_VALUE }}"
 
       - name: Prune server-side artifacts (proxy passthrough)
+        # v8.9.8: 门控只跟配置相关(PROXY_PASSTHROUGH), 与框架无关; 目录语义差异
+        # 在步骤内消化: Next.js 的 server/ 是存储引擎独立部署副本(构建不需要),
+        # 可整体移除; Nuxt 的 server/ 是 Nitro 服务端源码(nuxt build 依赖), 仅移除 db/。
+        id: prune-server
         # v8.9.8: 门控只跟配置相关(PROXY_PASSTHROUGH), 与框架无关; 目录语义差异
         # 在步骤内消化: Next.js 的 server/ 是存储引擎独立部署副本(构建不需要),
         # 可整体移除; Nuxt 的 server/ 是 Nitro 服务端源码(nuxt build 依赖), 仅移除 db/。
@@ -589,6 +744,7 @@ jobs:
       # ---- Next.js 专用: OpenNext 适配 + 自研 Pages 高级模式适配层 ----
 
       - name: Ensure OpenNext toolchain (Next.js)
+        id: ensure-opennext
         if: env.FRAMEWORK == 'next'
         run: |
           # v8.9.1: @opennextjs/cloudflare 与 wrangler 已进入 devDependencies
@@ -607,6 +763,7 @@ jobs:
           fi
 
       - name: Ensure open-next.config.ts
+        id: ensure-opennext-config
         if: env.FRAMEWORK == 'next'
         run: |
           # @opennextjs/cloudflare 需要 open-next.config.ts; 若仓库没有则生成最小默认配置。
@@ -622,6 +779,7 @@ jobs:
           fi
 
       - name: Build with OpenNext (Next.js, Pages/Workers 共用)
+        id: build-next
         if: env.FRAMEWORK == 'next'
         run: |
           # opennextjs-cloudflare build:
@@ -668,6 +826,7 @@ jobs:
           NEXT_PUBLIC_PLATFORM: "${{ vars.PLATFORM }}"
 
       - name: Assemble Pages bundle (Next.js + 自研适配层, 仅 deployType=pages)
+        id: assemble-pages
         if: env.FRAMEWORK == 'next' && env.DEPLOY_TYPE == 'pages'
         run: |
           # 仅 pages 部署类型: 自研适配层 → dist-pages/(_worker.js + 静态资源 + _headers
@@ -687,6 +846,11 @@ jobs:
       # ---- D1 / KV 资源创建(幂等; v8.9.10 起 fail hard, proxy 模式跳过) ----
 
       - name: Create D1 database (if needed)
+        # v8.3.1: 代理透传模式跳过(远端库由代理站维护)
+        # v8.9.10: 移除 continue-on-error(fail hard) —— database 配置了路径即承诺
+        # D1 就绪, 创建失败却继续 = D1_ID 为空 → schema/seed 全部跳过 → 线上空库
+        # 照常发布, 违背"发布成功 = 数据就绪"; 与 schema/seed 步骤口径一致。
+        id: create-d1
         # v8.3.1: 代理透传模式跳过(远端库由代理站维护)
         # v8.9.10: 移除 continue-on-error(fail hard) —— database 配置了路径即承诺
         # D1 就绪, 创建失败却继续 = D1_ID 为空 → schema/seed 全部跳过 → 线上空库
@@ -719,6 +883,10 @@ jobs:
         # v8.3.1: 代理透传模式跳过
         # v8.9.10: 移除 continue-on-error(fail hard) —— 配置了 kvName 却创建失败
         # 照常发布 = 绑定静默缺失, 运行时降级无告警; 与 D1/schema/seed 口径一致。
+        id: create-kv
+        # v8.3.1: 代理透传模式跳过
+        # v8.9.10: 移除 continue-on-error(fail hard) —— 配置了 kvName 却创建失败
+        # 照常发布 = 绑定静默缺失, 运行时降级无告警; 与 D1/schema/seed 口径一致。
         if: env.PROXY_PASSTHROUGH != 'true' && env.KV_NAME != '' && env.KV_ID == ''
         run: |
           # 用 Cloudflare REST API 查询(标准响应: { success, result: [{ id, title }] })
@@ -748,6 +916,11 @@ jobs:
         # 门控只跟配置相关(D1_NAME/D1_ID + 非 proxy 模式), Nuxt/Next 一视同仁。
         # v8.9.8: 移除 continue-on-error —— D1 运行时不会自建表, schema 推送失败
         # 却照常发布 = 线上空库(管理后台全空), 必须 fail hard(发布成功 = 数据就绪)。
+        id: d1-schema
+        # v8.9.8 修复: 移除 FRAMEWORK=='next' 门控(原门控导致 Nuxt 项目 D1 永远空表),
+        # 门控只跟配置相关(D1_NAME/D1_ID + 非 proxy 模式), Nuxt/Next 一视同仁。
+        # v8.9.8: 移除 continue-on-error —— D1 运行时不会自建表, schema 推送失败
+        # 却照常发布 = 线上空库(管理后台全空), 必须 fail hard(发布成功 = 数据就绪)。
         if: env.PROXY_PASSTHROUGH != 'true' && env.D1_NAME != '' && env.D1_ID != ''
         run: |
           # schema 文件自动探测(顺序与框架无关, 只看项目携带的文件):
@@ -768,6 +941,9 @@ jobs:
       - name: Seed D1 database (idempotent, config-driven, framework-agnostic)
         # v8.9.8 修复: 同上移除框架门控与 continue-on-error —— seed 失败必须终止,
         # 否则发布"成功"但管理后台空数据。
+        id: d1-seed
+        # v8.9.8 修复: 同上移除框架门控与 continue-on-error —— seed 失败必须终止,
+        # 否则发布"成功"但管理后台空数据。
         if: env.PROXY_PASSTHROUGH != 'true' && env.D1_NAME != '' && env.D1_ID != ''
         run: |
           # seed 文件自动探测(顺序与框架无关, 只看项目携带的文件):
@@ -786,6 +962,7 @@ jobs:
           echo "✓ D1 seed 数据已推送: $SEED_FILE"
 
       - name: Generate wrangler.toml (Next.js → Pages)
+        id: wrangler-next-pages
         if: env.FRAMEWORK == 'next' && env.DEPLOY_TYPE == 'pages'
         run: |
           # v8.9.1/v8.9.10: CI 实际部署使用的 Pages 配置, 完全按 deploy.config.js
@@ -853,6 +1030,7 @@ jobs:
           grep -vE 'database_id|namespace_id|^id\s*=' wrangler.toml || true
 
       - name: Generate wrangler.toml (Next.js → Workers)
+        id: wrangler-next-workers
         if: env.FRAMEWORK == 'next' && env.DEPLOY_TYPE == 'workers'
         run: |
           # v8.9.2 需求2: workers 部署类型的 CI 配置(v8.9.0 原有链路 + v8.9.2 统一入口)。
@@ -944,6 +1122,11 @@ jobs:
         # 存在性与生产分支配置跟框架无关, 门控只跟部署类型(pages)相关。
         # (用 REST API 判断项目是否已存在; create 返回 already exists(code 8000002)
         #  都按"已存在"处理, 保证幂等重跑)
+        id: ensure-pages-project
+        # v8.9.8: 合并原 Next.js 专用与 Nuxt 专用两个几乎相同的步骤 —— Pages 项目
+        # 存在性与生产分支配置跟框架无关, 门控只跟部署类型(pages)相关。
+        # (用 REST API 判断项目是否已存在; create 返回 already exists(code 8000002)
+        #  都按"已存在"处理, 保证幂等重跑)
         if: env.DEPLOY_TYPE == 'pages'
         run: |
           GET_RESULT=$(curl -s -w '\n%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
@@ -980,6 +1163,11 @@ jobs:
           echo "$PATCH_RESULT" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);if(j.success){console.log("✓ production_branch 已设为 main")}else{console.error("⚠ 更新 production_branch 失败:",JSON.stringify(j.errors||[]));process.exit(1)}}catch(e){console.error("⚠ 解析 PATCH 响应失败:",s.slice(0,300));process.exit(1)}})'
 
       - name: Configure Pages project env vars (framework-agnostic)
+        # v8.9.8: 移除 FRAMEWORK=='next' 门控 —— env_vars 注入(env.Secrets/PROXY_MODE/
+        # LANGUAGE)与 D1/KV 绑定 PATCH 是 Pages 项目级配置, 与框架无关; 此前 Nuxt
+        # 路径完全没有这一步, 线上缺 vars/绑定(Nuxt 只靠 wrangler.toml, 而 pages
+        # deploy 对已存在项目不做配置同步)。
+        id: pages-env-vars
         # v8.9.8: 移除 FRAMEWORK=='next' 门控 —— env_vars 注入(env.Secrets/PROXY_MODE/
         # LANGUAGE)与 D1/KV 绑定 PATCH 是 Pages 项目级配置, 与框架无关; 此前 Nuxt
         # 路径完全没有这一步, 线上缺 vars/绑定(Nuxt 只靠 wrangler.toml, 而 pages
@@ -1073,6 +1261,7 @@ jobs:
           NODE_SCRIPT
 
       - name: Verify Pages project env vars (post-PATCH, pre-deploy)
+        id: verify-env-vars
         if: env.DEPLOY_TYPE == 'pages'
         run: |
           # v8.9.7: 注入结果回读校验 —— "vars 确实进了项目配置"的用户可见证据
@@ -1137,6 +1326,7 @@ jobs:
       # ---- Nuxt 专用: Nitro preset 按 deployType 分支 ----
 
       - name: Build for Cloudflare (Nuxt)
+        id: build-nuxt
         if: env.FRAMEWORK == 'nuxt'
         run: |
           # v8.9.11: preset 按 deployType 分支 ——
@@ -1161,6 +1351,7 @@ jobs:
       # 注意: 无需 Prepare dist output——cloudflare-pages preset 构建已自动输出 dist/(含 _worker.js/、_routes.json、静态资源)
 
       - name: Generate wrangler.toml (Nuxt → Pages)
+        id: wrangler-nuxt-pages
         if: env.FRAMEWORK == 'nuxt' && env.DEPLOY_TYPE == 'pages'
         run: |
           # Nuxt: cloudflare-pages preset 产物 dist/(含 _worker.js/_routes.json/静态资源)
@@ -1209,6 +1400,7 @@ jobs:
           cat wrangler.toml
 
       - name: Generate wrangler.toml (Nuxt → Workers)
+        id: wrangler-nuxt-workers
         if: env.FRAMEWORK == 'nuxt' && env.DEPLOY_TYPE == 'workers'
         run: |
           # v8.9.11: Nuxt Workers 形态 —— Nitro cloudflare_module 产物
@@ -1269,6 +1461,11 @@ jobs:
         # 项目创建已由统一步骤 "Ensure Pages project" 完成)。
         # v8.9.11: 补 DEPLOY_TYPE=='pages' 门控 —— Nuxt→Workers 时 Pages 项目
         # 不存在, secrets 由通用 "Configure secrets on Worker" 步骤写入。
+        id: nuxt-pages-secrets
+        # v8.9.8: 保留为 Nuxt 路径的显式 secrets 兜底(与上方 env_vars PATCH 幂等;
+        # 项目创建已由统一步骤 "Ensure Pages project" 完成)。
+        # v8.9.11: 补 DEPLOY_TYPE=='pages' 门控 —— Nuxt→Workers 时 Pages 项目
+        # 不存在, secrets 由通用 "Configure secrets on Worker" 步骤写入。
         if: env.FRAMEWORK == 'nuxt' && env.DEPLOY_TYPE == 'pages'
         run: |
           if [ -z "$ADMIN_SECRET" ]; then
@@ -1298,6 +1495,7 @@ jobs:
       # Next.js+workers: wrangler deploy 按 wrangler.toml(main/assets) 发布 Worker。
 
       - name: Deploy to Cloudflare Pages (Next.js 自研适配产物)
+        id: deploy-next-pages
         if: env.FRAMEWORK == 'next' && env.DEPLOY_TYPE == 'pages'
         run: |
           # dist-pages = Pages 高级模式部署目录(_worker.js + 静态资源 + _headers)
@@ -1324,6 +1522,7 @@ jobs:
           echo "✓ 本次部署 URL: $DEPLOY_URL"
 
       - name: Smoke check /api passthrough (Next.js pages)
+        id: smoke-check
         if: env.FRAMEWORK == 'next' && env.DEPLOY_TYPE == 'pages'
         run: |
           # v8.9.5: 部署后 /api 冒烟验证 —— 拦截"部署快照缺 env vars / 透传链路断裂"类
@@ -1367,6 +1566,7 @@ jobs:
           exit 1
 
       - name: Deploy to Cloudflare Workers (Next.js OpenNext 产物)
+        id: deploy-next-workers
         if: env.FRAMEWORK == 'next' && env.DEPLOY_TYPE == 'workers'
         run: |
           # v8.9.2 需求2: workers 部署类型(v8.9.0 原有链路 + v8.9.2 统一适配层入口)。
@@ -1377,6 +1577,7 @@ jobs:
           npx wrangler deploy
 
       - name: Deploy to Cloudflare Workers (Nuxt 产物)
+        id: deploy-nuxt-workers
         if: env.FRAMEWORK == 'nuxt' && env.DEPLOY_TYPE == 'workers'
         run: |
           # v8.9.11: Nuxt workers 部署 —— wrangler.toml 已由上方步骤生成
@@ -1387,6 +1588,10 @@ jobs:
           npx wrangler deploy
 
       - name: Configure secrets on Worker (deployType=workers)
+        # v8.9.11: 通用化为 workers 部署类型共用(原 Next 专属) —— secrets 注入是
+        # 配置类操作, 与框架无关: Next(OpenNext worker.js)与 Nuxt(Nitro
+        # cloudflare_module 产物)的 Worker 运行期 secrets 同一套写入链路。
+        id: worker-secrets
         # v8.9.11: 通用化为 workers 部署类型共用(原 Next 专属) —— secrets 注入是
         # 配置类操作, 与框架无关: Next(OpenNext worker.js)与 Nuxt(Nitro
         # cloudflare_module 产物)的 Worker 运行期 secrets 同一套写入链路。
@@ -1434,11 +1639,13 @@ jobs:
           echo "✓ Secrets configured (ADMIN_SECRET, JWT_SECRET confirmed)"
 
       - name: Deploy to Cloudflare Pages (Nuxt 产物)
+        id: deploy-nuxt-pages
         if: env.FRAMEWORK == 'nuxt' && env.DEPLOY_TYPE == 'pages'
         run: |
           npx wrangler pages deploy dist --project-name "${{ env.PROJECT_NAME }}" --branch main --commit-dirty
 
       - name: Deployment summary
+        id: deployment-summary
         if: always()
         run: |
           if [ "${{ env.FRAMEWORK }}" = "nuxt" ] && [ "${{ env.DEPLOY_TYPE }}" = "workers" ]; then
@@ -1478,3 +1685,113 @@ jobs:
           # "Summary" 标签, 步骤日志本身看起来是空的(易误判为"步骤没执行/没有输出")
           echo "--- Deployment summary(日志镜像; 完整表格见运行首页 Summary 标签) ---"
           cat "${GITHUB_STEP_SUMMARY}" || true
+
+      # ---- HTTP 触发结果回调(仅 repository_dispatch; 原有触发完全不经过此步) ----
+      - name: Report result to callbackUrl (HTTP trigger)
+        id: callback-report
+        if: always() && github.event_name == 'repository_dispatch'
+        env:
+          HTTP_CALLBACK_URL: ${{ github.event.client_payload.callbackUrl }}
+          CB_JOB_STATUS: ${{ job.status }}
+          CB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          # 全部步骤的 outcome(仅带 id 的步骤会出现; 本 job 所有步骤均已加 id)
+          CB_STEPS_JSON: ${{ toJSON(steps) }}
+        run: |
+          # callbackUrl 来自 client_payload(非密钥); 参数解析步骤已校验其非空。
+          [ -n "$HTTP_CALLBACK_URL" ] || { echo "::error::[callback] callbackUrl 为空, 无法回调"; exit 1; }
+
+          CB_SUCCESS=false
+          [ "$CB_JOB_STATUS" = "success" ] && CB_SUCCESS=true
+
+          # 遍历 steps 上下文, 收集所有 outcome=failure 的步骤 → 中文分类。
+          # GitHub 不暴露步骤内部错误文本, 故以"步骤分类 + runUrl"呈现失败位置。
+          FAILED_CLASSES=$(CB_STEPS_JSON="$CB_STEPS_JSON" node <<'NODE_SCRIPT'
+          let steps = {};
+          try { steps = JSON.parse(process.env.CB_STEPS_JSON || '{}'); }
+          catch (e) { steps = {}; }
+          // id -> 中文分类(与工作流步骤一一对应)
+          const LABEL = {
+            checkout: '代码检出', 'http-params': 'HTTP 参数解析', framework: '框架检测',
+            'setup-node': 'Node.js 环境', 'verify-secrets': '必填密钥校验',
+            'detect-proxy': 'PROXY_MODE 检测', 'resolve-language': '语言模式解析',
+            'resolve-db-file': '数据库文件解析', 'deploy-config': '读取部署配置',
+            'validate-project': 'projectName 校验', 'resolve-deploy-type': '部署类型解析',
+            'resolve-account': 'Cloudflare 账号 ID 解析', 'npm-ci': '依赖安装(npm ci)',
+            'prisma-generate': 'Prisma Client 生成', 'prune-server': '服务端产物裁剪',
+            'ensure-opennext': 'OpenNext 工具链', 'ensure-opennext-config': 'open-next.config 准备',
+            'build-next': 'Next.js 构建', 'assemble-pages': 'Pages 产物装配',
+            'create-d1': '创建 D1 数据库', 'create-kv': '创建 KV 命名空间',
+            'd1-schema': 'D1 schema 应用', 'd1-seed': 'D1 seed 推送',
+            'wrangler-next-pages': 'wrangler.toml(Next→Pages)',
+            'wrangler-next-workers': 'wrangler.toml(Next→Workers)',
+            'ensure-pages-project': 'Pages 项目准备', 'pages-env-vars': 'Pages 环境变量注入',
+            'verify-env-vars': 'Pages 环境变量校验', 'build-nuxt': 'Nuxt 构建',
+            'wrangler-nuxt-pages': 'wrangler.toml(Nuxt→Pages)',
+            'wrangler-nuxt-workers': 'wrangler.toml(Nuxt→Workers)',
+            'nuxt-pages-secrets': 'Nuxt Pages secrets 配置',
+            'deploy-next-pages': '部署 Next.js→Pages', 'smoke-check': '部署后冒烟验证',
+            'deploy-next-workers': '部署 Next.js→Workers', 'deploy-nuxt-workers': '部署 Nuxt→Workers',
+            'worker-secrets': 'Worker secrets 配置', 'deploy-nuxt-pages': '部署 Nuxt→Pages',
+            'deployment-summary': '部署摘要', 'callback-report': '结果回调'
+          };
+          const failed = [];
+          for (const [id, info] of Object.entries(steps)) {
+            if (info && info.outcome === 'failure') failed.push(LABEL[id] || id);
+          }
+          process.stdout.write(failed.join('、'));
+          NODE_SCRIPT
+          )
+
+          # 错误详情: 参数校验/拉取阶段有明确错误(HTTP_TRIGGER_ERROR, 已写 GITHUB_ENV, 优先);
+          # 其余阶段以失败步骤分类 + runUrl 呈现(不再只给 runUrl)。
+          ERR_PARTS=""
+          if [ -n "${HTTP_TRIGGER_ERROR:-}" ]; then
+            ERR_PARTS="$HTTP_TRIGGER_ERROR"
+            [ -n "$FAILED_CLASSES" ] && ERR_PARTS="${ERR_PARTS} | 失败步骤: $FAILED_CLASSES"
+          elif [ "$CB_SUCCESS" != "true" ]; then
+            if [ -n "$FAILED_CLASSES" ]; then
+              ERR_PARTS="失败步骤: $FAILED_CLASSES; 详见 $CB_RUN_URL"
+            else
+              ERR_PARTS="部署流程失败(job=$CB_JOB_STATUS, 未捕获到具体失败步骤), 详见 $CB_RUN_URL"
+            fi
+          fi
+
+          # 日志输出错误详情, 便于在 Actions 日志中直接定位(不含密钥: 密钥已在参数步骤 masked)。
+          echo "--- callback 结果详情 ---"
+          echo "status=$CB_SUCCESS | jobStatus=$CB_JOB_STATUS"
+          echo "failed steps: ${FAILED_CLASSES:-(无)}"
+          echo "error: ${ERR_PARTS:-(无)}"
+          echo "runUrl: $CB_RUN_URL"
+
+          # 用 Node 构造 JSON, 避免错误信息中的引号/换行破坏 body。
+          export CB_SUCCESS CB_JOB_STATUS CB_RUN_URL ERR_PARTS
+          BODY=$(node <<'NODE_SCRIPT'
+          const success = process.env.CB_SUCCESS === 'true';
+          process.stdout.write(JSON.stringify({
+            status: success ? 'success' : 'failure',
+            success: success,
+            error: success ? '' : (process.env.ERR_PARTS || 'unknown error'),
+            jobStatus: process.env.CB_JOB_STATUS,
+            runUrl: process.env.CB_RUN_URL,
+            event: 'repository_dispatch'
+          }));
+          NODE_SCRIPT
+          )
+
+          # 带递增重试确保送达(2xx 视为成功); 5 次全失败才报错, 不静默吞掉回调失败。
+          OK=false
+          for attempt in 1 2 3 4 5; do
+            CODE=$(curl -sS -o /tmp/callback-resp -w '%{http_code}' --connect-timeout 10 --max-time 30 \
+              -X POST -H 'Content-Type: application/json' --data "$BODY" "$HTTP_CALLBACK_URL" 2>/tmp/callback-curl.err) || CODE=000
+            if [ "$CODE" -ge 200 ] 2>/dev/null && [ "$CODE" -lt 300 ] 2>/dev/null; then
+              OK=true
+              echo "✓ 回调成功(第 $attempt 次, HTTP $CODE): status=$CB_SUCCESS"
+              break
+            fi
+            echo "::warning::[callback] 第 $attempt 次失败(HTTP $CODE): $(cat /tmp/callback-curl.err 2>/dev/null) $(head -c 200 /tmp/callback-resp 2>/dev/null)"
+            [ "$attempt" -lt 5 ] && sleep $((attempt * 2))
+          done
+          if [ "$OK" != "true" ]; then
+            echo "::error::[callback] 回调发送失败(5 次重试耗尽), 请检查 callbackUrl 可达性。"
+            exit 1
+          fi
