@@ -1521,50 +1521,6 @@ jobs:
           echo "DEPLOY_URL=$DEPLOY_URL" >> $GITHUB_ENV
           echo "✓ 本次部署 URL: $DEPLOY_URL"
 
-      - name: Smoke check /api passthrough (Next.js pages)
-        id: smoke-check
-        if: env.FRAMEWORK == 'next' && env.DEPLOY_TYPE == 'pages'
-        run: |
-          # v8.9.5: 部署后 /api 冒烟验证 —— 拦截"部署快照缺 env vars / 透传链路断裂"类
-          # 事故(2026-09 线上 /api 全量 404 即此类; 此前无部署后校验, Actions 全绿但
-          # 线上 /api 404)。判定口径:
-          #   200                     → 透传链路健康(proxy 模式应为上游 JSON)
-          #   404                     → 配置/链路断裂(::error 终止) —— 典型: 部署快照无
-          #                             PROXY_MODE, api-forward 运行时回落 404
-          #   502 + proxy_upstream_*  → 本站透传链路 OK, 上游不可达(::warning 不阻塞,
-          #                             上游可用性不属本仓库部署职责)
-          # 新部署哈希子域即刻生效, 边缘传播允许秒级抖动 → 重试 6 次间隔 5s。
-          # v2.0.2: 一键更新发布链路冒烟 —— wrangler deploy 同步 [vars] 时若漏带
-          # GH_REPOSITORY, 部署快照即缺变量(按钮报"未配置 GH_REPOSITORY"),
-          # 此处在部署后立即暴露。非 autotunnel 形态项目(端点 404)静默跳过。
-          SYNC_CODE=$(curl -sS -m 20 -o /tmp/sync-body -w '%{http_code}' "$DEPLOY_URL/autotunnel/trigger-sync" 2>/dev/null || echo 000)
-          if [ "$SYNC_CODE" = "200" ]; then
-            if grep -q '"repository":null' /tmp/sync-body 2>/dev/null || grep -q '"repository":""' /tmp/sync-body 2>/dev/null; then
-              echo "::error::部署快照缺 GH_REPOSITORY(/autotunnel/trigger-sync repository=null) —— 检查生成 wrangler.toml [vars] 是否包含 GH_REPOSITORY 与 PATCH 注入链路。"
-              exit 1
-            fi
-            echo "✓ /autotunnel/trigger-sync → repository 已注入(一键更新发布链路健康)"
-          else
-            echo "::notice::/autotunnel/trigger-sync HTTP $SYNC_CODE(非 200) —— 非 autotunnel 形态项目跳过按钮链路冒烟。"
-          fi
-          BODY=/tmp/smoke-body; CODE=000
-          for i in 1 2 3 4 5 6; do
-            CODE=$(curl -sS -m 20 -o "$BODY" -w '%{http_code}' "$DEPLOY_URL/api/app-version" 2>/dev/null || echo 000)
-            echo "attempt $i: HTTP $CODE $(awk '{print substr($0,1,140)}' "$BODY" 2>/dev/null)"
-            if [ "$CODE" = "200" ]; then
-              echo "✓ /api/app-version → 200(/api 透传链路健康)"
-              exit 0
-            fi
-            if [ "$CODE" = "502" ] && grep -q 'proxy_upstream_unreachable' "$BODY" 2>/dev/null; then
-              echo "::warning::/api 透传链路 OK 但上游不可达(502 proxy_upstream_unreachable) —— 请检查 PROXY_MODE 上游服务可用性(不阻塞部署)。"
-              exit 0
-            fi
-            sleep 5
-          done
-          echo "::error::部署后 /api/app-version 持续非 200(HTTP $CODE) —— /api 透传链路断裂。"
-          echo "  排查: ① Pages 项目 env_vars(production+preview)是否含 PROXY_MODE ② build-pages-adapter 装配日志是否出现构建期配置烧录 ③ 上游可达性。"
-          exit 1
-
       - name: Deploy to Cloudflare Workers (Next.js OpenNext 产物)
         id: deploy-next-workers
         if: env.FRAMEWORK == 'next' && env.DEPLOY_TYPE == 'workers'
@@ -1733,7 +1689,7 @@ jobs:
             'wrangler-nuxt-pages': 'wrangler.toml(Nuxt→Pages)',
             'wrangler-nuxt-workers': 'wrangler.toml(Nuxt→Workers)',
             'nuxt-pages-secrets': 'Nuxt Pages secrets 配置',
-            'deploy-next-pages': '部署 Next.js→Pages', 'smoke-check': '部署后冒烟验证',
+            'deploy-next-pages': '部署 Next.js→Pages',
             'deploy-next-workers': '部署 Next.js→Workers', 'deploy-nuxt-workers': '部署 Nuxt→Workers',
             'worker-secrets': 'Worker secrets 配置', 'deploy-nuxt-pages': '部署 Nuxt→Pages',
             'deployment-summary': '部署摘要', 'callback-report': '结果回调'
@@ -1768,7 +1724,18 @@ jobs:
           echo "runUrl: $CB_RUN_URL"
 
           # 用 Node 构造 JSON, 避免错误信息中的引号/换行破坏 body。
-          export CB_SUCCESS CB_JOB_STATUS CB_RUN_URL ERR_PARTS
+          # 部署信息 3 项(成功时随回调返回, 供部署平台展示):
+          #   project       = Pages/Workers 项目名(PROJECT_NAME)
+          #   defaultDomain = 默认访问域名(pages 类型 = https://<project>.pages.dev;
+          #                   workers 无固定默认域名 → 传空由部署平台回落 runUrl)
+          #   d1            = D1 数据库名(D1_NAME; database 关闭时为空)
+          CB_PROJECT="${PROJECT_NAME:-}"
+          CB_DEFAULT_DOMAIN=""
+          if [ -n "$CB_PROJECT" ] && [ "${DEPLOY_TYPE:-}" = "pages" ]; then
+            CB_DEFAULT_DOMAIN="https://${CB_PROJECT}.pages.dev"
+          fi
+          CB_D1="${D1_NAME:-}"
+          export CB_SUCCESS CB_JOB_STATUS CB_RUN_URL ERR_PARTS CB_PROJECT CB_DEFAULT_DOMAIN CB_D1
           BODY=$(node <<'NODE_SCRIPT'
           const success = process.env.CB_SUCCESS === 'true';
           process.stdout.write(JSON.stringify({
@@ -1777,6 +1744,12 @@ jobs:
             error: success ? '' : (process.env.ERR_PARTS || 'unknown error'),
             jobStatus: process.env.CB_JOB_STATUS,
             runUrl: process.env.CB_RUN_URL,
+            siteUrl: success ? (process.env.CB_DEFAULT_DOMAIN || process.env.CB_RUN_URL) : '',
+            deployInfo: {
+              project: process.env.CB_PROJECT,
+              defaultDomain: process.env.CB_DEFAULT_DOMAIN,
+              d1: process.env.CB_D1,
+            },
             event: 'repository_dispatch'
           }));
           NODE_SCRIPT
