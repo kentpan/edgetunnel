@@ -1221,6 +1221,9 @@ jobs:
           if (process.env.AUTOSYNC_TOKEN) envVars.AUTOSYNC_TOKEN = secret(process.env.AUTOSYNC_TOKEN);
           envVars.GH_REPOSITORY = plain(process.env.GH_REPOSITORY_NAME || '');
           envVars.UPSTREAM_REPO = plain(process.env.UPSTREAM_REPO_CFG || '');
+          // 管理员密码: 核心识别链为 ADMIN/PASSWORD/TOKEN/KEY(env.ADMIN 优先),
+          // 不认 ADMIN_SECRET —— 以 ADMIN_SECRET 同值注入 ADMIN, 管理面板登录/鉴权即生效
+          envVars.ADMIN = secret(process.env.ADMIN_SECRET || '');
           if (process.env.OWNER_GITHUB) envVars.OWNER_GITHUB = plain(process.env.OWNER_GITHUB);
           if (process.env.OWNER_TG) envVars.OWNER_TG = plain(process.env.OWNER_TG);
 
@@ -1473,6 +1476,8 @@ jobs:
             exit 1
           fi
           printf '%s' "$ADMIN_SECRET" | npx wrangler pages secret put ADMIN_SECRET --project-name "${{ env.PROJECT_NAME }}"
+          # 管理面板识别链为 ADMIN/PASSWORD/TOKEN/KEY, 不认 ADMIN_SECRET —— 同值写入 ADMIN
+          printf '%s' "$ADMIN_SECRET" | npx wrangler pages secret put ADMIN --project-name "${{ env.PROJECT_NAME }}"
 
           if [ -z "$JWT_SECRET" ]; then
             echo "::error::缺少 JWT_SECRET! 请在 GitHub 仓库 Settings → Secrets and variables → Actions 添加 JWT_SECRET secret(值同本地 .env 的 JWT_SECRET)。"
@@ -1482,7 +1487,7 @@ jobs:
 
           SECRET_LIST=$(npx wrangler pages secret list --project-name "${{ env.PROJECT_NAME }}" 2>&1)
           echo "$SECRET_LIST"
-          for name in ADMIN_SECRET JWT_SECRET; do
+          for name in ADMIN_SECRET ADMIN JWT_SECRET; do
             if ! echo "$SECRET_LIST" | grep -q "$name"; then
               echo "::error::$name 未能写入 Pages 项目, 请检查 wrangler pages secret 输出。"
               exit 1
@@ -1560,6 +1565,8 @@ jobs:
           # 必需 secret: ADMIN_SECRET(管理后台密码) 和 JWT_SECRET(JWT 签名密钥)。
           # 两者缺失时前置校验步骤已报错; 此处再次防御并在写入后验证。
           printf '%s' "$ADMIN_SECRET" | npx wrangler secret put ADMIN_SECRET --name "$PROJECT_NAME"
+          # 管理面板识别链为 ADMIN/PASSWORD/TOKEN/KEY, 不认 ADMIN_SECRET —— 同值写入 ADMIN
+          printf '%s' "$ADMIN_SECRET" | npx wrangler secret put ADMIN --name "$PROJECT_NAME"
           printf '%s' "$JWT_SECRET" | npx wrangler secret put JWT_SECRET --name "$PROJECT_NAME"
 
           # PROXY_MODE 运行时注入: /api-forward 运行时读取 process.env.PROXY_MODE
