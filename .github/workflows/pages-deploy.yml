@@ -193,9 +193,12 @@ permissions:
   deployments: write
 
 concurrency:
-  # HTTP 触发按 run_id 独立分组, 与 push/main 及手动触发互不取消; 原有触发分组不变。
-  group: pages-deploy-${{ github.event_name == 'repository_dispatch' && github.run_id || github.ref }}
-  cancel-in-progress: true
+  # HTTP 触发按 slot 分片(并发数由部署平台后台配置, 1~20 槽内并行):
+  #   同一 slot 同时只跑一个 run, 超出的 run 进入 pending 队列按 FIFO 等待。
+  # queue: max 允许最多 100 个 pending(上限由 GitHub 规定); 与 cancel-in-progress 互斥,
+  # 故不能声明后者 —— push/manual 触发也从"取消旧 run"变为"排队等待"(不中断在跑的部署)。
+  group: pages-deploy-${{ github.event_name == 'repository_dispatch' && format('slot-{0}', github.event.client_payload.slot || '0') || github.ref }}
+  queue: max
 
 env:
   # OpenNext Cloudflare 适配器构建产物目录(worker.js + assets/; workers 部署入口)
